@@ -12,3 +12,10 @@
 # Runs the app's pages. Netlify adds this by itself only for sites linked to GitHub.
 [[plugins]]
   package = "@netlify/plugin-nextjs"
+
+# One address only: emailed links open bondii.bond, so sign-up must start there too.
+[[redirects]]
+  from = "https://bondii-app.netlify.app/*"
+  to = "https://bondii.bond/:splat"
+  status = 301
+  force = true
