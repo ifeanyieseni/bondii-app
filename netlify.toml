@@ -8,3 +8,7 @@
   NODE_VERSION = "24"
   # Netlify asks for this with pnpm and Next.js.
   PNPM_FLAGS = "--shamefully-hoist"
+
+# Runs the app's pages. Netlify adds this by itself only for sites linked to GitHub.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
