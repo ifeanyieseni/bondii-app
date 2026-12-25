@@ -1,3 +1,5 @@
+// Named middleware.ts, not proxy.ts, on purpose. A proxy runs on full Node, where Convex loads
+// code that Netlify can't run before a page. Next.js still runs this file on the lighter runtime.
 import { convexAuthNextjsProxy, nextjsProxyRedirect } from "@/lib/convexAuth"
 
 // Signed-out visitors can open these. Everything else sends them to log in.
