@@ -2,98 +2,112 @@
 
 import React, { useState } from "react"
 import { Button } from "@/components/ui/button"
+import { StepHeading } from "@/components/onboarding/StepHeading"
+import { FieldError } from "@/components/ui/field"
 import { Camera, Plus } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { getPhotoError, readPhoto } from "@/lib/read-photo"
 
 interface PhotosStepProps {
-  onNext: (photos: string[]) => void
-  initialPhotos?: string[]
+  photos: (string | null)[]
+  onChange: React.Dispatch<React.SetStateAction<(string | null)[]>>
+  onNext: () => void
+  isSaving: boolean
+  saveError: string | null
 }
 
-export function PhotosStep({ onNext, initialPhotos = [] }: PhotosStepProps) {
-  // Initialize with 4 slots, populated with initial photos or empty
-  const [photos, setPhotos] = useState<(string | null)[]>(() => {
-    const filled = [...initialPhotos]
-    return Array(4).fill(null).map((_, i) => filled[i] || null)
-  })
+export function PhotosStep({
+  photos,
+  onChange,
+  onNext,
+  isSaving,
+  saveError,
+}: PhotosStepProps) {
+  const [error, setError] = useState<string | null>(null)
 
-  const handlePhotoUpload = (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      const reader = new FileReader()
-      reader.onloadend = () => {
-        setPhotos(prev => {
-          const newPhotos = [...prev]
-          newPhotos[index] = reader.result as string
-          return newPhotos
-        })
+  const handlePhotoUpload = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target
+    const file = input.files?.[0]
+    if (!file) return
+    const message = getPhotoError(file)
+    setError(message)
+    if (!message) {
+      try {
+        const photo = await readPhoto(file)
+        onChange((current) => current.map((item, i) => (i === index ? photo : item)))
+      } catch {
+        setError("We couldn't read that photo. Try another one")
       }
-      reader.readAsDataURL(file)
     }
+    input.value = "" // Lets the same file be picked again.
   }
 
   const filledCount = photos.filter(Boolean).length
 
   return (
-    <div className="flex-1 flex flex-col h-full">
-      <div className="mb-8 space-y-2">
-        <h1 className="text-2xl font-bold font-sans text-center">Add your Pictures</h1>
-        <p className="text-white/60 text-center text-xs">
-          Add good images to get good amount of daily chats
-        </p>
-      </div>
+    <div className="flex flex-1 flex-col gap-8">
+      <StepHeading
+        title="Add your pictures"
+        description="Add good images to get good amount of daily chats"
+      />
 
-      <div className="flex-1 overflow-y-auto no-scrollbar">
+      <div className="flex-1">
         <div className="grid grid-cols-2 gap-4">
           {photos.map((photo, index) => (
             <div key={index} className="aspect-square relative">
               <label
                 htmlFor={`photo-upload-${index}`}
                 className={cn(
-                  "w-full h-full rounded-3xl flex items-center justify-center cursor-pointer overflow-hidden transition-all duration-300",
+                  "size-full rounded-3xl flex items-center justify-center cursor-pointer overflow-hidden transition-colors has-focus-visible:ring-2 has-focus-visible:ring-brand-gold",
                   photo 
-                    ? "bg-[#1A1A1A] border-none" 
+                    ? "bg-brand-surface border-none" 
                     : "bg-white/5 border-2 border-dashed border-white/20 hover:bg-white/10 hover:border-white/40"
                 )}
               >
                 {photo ? (
                   <>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- local preview, nothing to optimize */}
                     <img 
                       src={photo} 
                       alt={`Upload ${index + 1}`} 
-                      className="w-full h-full object-cover"
+                      className="size-full object-cover"
                     />
-                    <div className="absolute bottom-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur-sm flex items-center justify-center">
-                        <Camera className="w-4 h-4 text-white" />
+                    <div className="absolute bottom-3 right-3 size-8 rounded-full bg-black/60 flex items-center justify-center">
+                        <Camera className="size-4 text-white" />
                     </div>
                   </>
                 ) : (
-                  <div className="w-8 h-8 rounded-full bg-brand-gradient flex items-center justify-center">
-                    <Plus className="w-5 h-5 text-white" />
+                  <div className="size-8 rounded-full bg-brand-gradient flex items-center justify-center">
+                    <Plus className="size-5 text-white" />
                   </div>
                 )}
                 
                 <input
                   id={`photo-upload-${index}`}
+                  aria-label={photo ? `Change photo ${index + 1}` : `Add photo ${index + 1}`}
+                  disabled={isSaving}
                   type="file"
                   accept="image/*"
-                  className="hidden"
+                  className="sr-only"
                   onChange={(e) => handlePhotoUpload(index, e)}
                 />
               </label>
             </div>
           ))}
         </div>
+        {error && <FieldError className="pt-4 text-center">{error}</FieldError>}
       </div>
 
-      <div className="pt-6 mt-auto">
+      <div className="mt-auto flex flex-col gap-3">
+        {saveError && <FieldError className="text-center">{saveError}</FieldError>}
         <Button
-          onClick={() => onNext(photos.filter(Boolean) as string[])}
+          onClick={onNext}
           // Requiring at least 1 photo for now, adjust based on requirements
-          disabled={filledCount === 0}
-          className="w-full h-14 rounded-full text-lg font-medium bg-brand-gradient border-none hover:opacity-90 transition-opacity"
+          disabled={filledCount === 0 || isSaving}
+          variant="brand"
+          size="xl"
         >
-          Continue
+          {isSaving ? "Saving your profile…" : "Finish"}
         </Button>
       </div>
     </div>

@@ -1,0 +1,10 @@
+# Builds the website only. Publish the backend first with `pnpm exec convex deploy`; see the README.
+# Needs NEXT_PUBLIC_CONVEX_URL in Netlify's environment variables.
+[build]
+  command = "pnpm build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "24"
+  # Netlify asks for this with pnpm and Next.js.
+  PNPM_FLAGS = "--shamefully-hoist"

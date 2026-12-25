@@ -1,0 +1,93 @@
+/// <reference types="vite/client" />
+import { registerCore, sessionIdentity } from "@convex-dev/auth/test"
+import { registerEmail } from "@convex-dev/auth/components/email/test"
+import { registerGoogleOauth } from "@convex-dev/auth/components/google/test"
+import { registerPassword } from "@convex-dev/auth/components/password/test"
+import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
+import { convexTest } from "convex-test"
+import { afterEach, beforeEach, vi } from "vitest"
+import { api } from "../convex/_generated/api"
+import schema from "../convex/schema"
+
+// Shared by the server tests. Each test starts with an empty app.
+
+const modules = import.meta.glob(["../convex/**/*.ts", "!../convex/**/*.test.ts"])
+export const FIRST_PAGE = { numItems: 20, cursor: null }
+export const PASSWORD = "only-for-tests-7291"
+
+export const answers = {
+  fullName: "  Test Member ",
+  birthDate: "1998-05-20",
+  gender: "female",
+  phoneNumber: "0801 234 5678",
+  occupation: "Teacher",
+  country: "Nigeria",
+  region: "Lagos",
+  interests: ["Cooking", "Cooking", "Chess"],
+  lookingFor: "companionship",
+}
+function setup() {
+  const t = convexTest(schema, modules)
+  registerCore(t)
+  registerEmail(t, "authEmail")
+  registerPassword(t, "authPassword")
+  registerGoogleOauth(t)
+  registerRateLimiter(t)
+  return t
+}
+// Sign-in counts attempts per internet address, so a test call needs one.
+export const visitor = () => t.withRequestMetadata({ ip: "203.0.113.7" })
+type App = ReturnType<typeof setup>
+export let t: App
+
+beforeEach(() => {
+  // Timers are faked too, so scheduled work only runs when a test asks for it.
+  vi.useFakeTimers({
+    now: new Date("2027-01-10T09:00:00Z"),
+    toFake: ["Date", "setTimeout", "clearTimeout"],
+  })
+  vi.stubEnv("LOCAL_DEV", "true")
+  vi.stubEnv("AUTH_GOOGLE_CLIENT_ID", "not-set")
+  vi.stubEnv("AUTH_GOOGLE_CLIENT_SECRET", "not-set")
+  t = setup()
+})
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.useRealTimers()
+})
+
+export async function codeFor(email: string) {
+  const link = await t.query(api.localEmails.latestLink, { to: email })
+  return new URL(link!).searchParams.get("code")!
+}
+
+export async function startSignUp(email: string) {
+  const result = await visitor().mutation(api.auth.signUpWithEmailPassword, { email, password: PASSWORD })
+  if (!result.success) throw new Error(result.userError.error)
+  return result.browserSecret
+}
+
+export async function signUp(email: string) {
+  const browserSecret = await startSignUp(email)
+  const done = await visitor().mutation(api.auth.completeSignUpWithEmailPassword, {
+    emailCode: await codeFor(email),
+    browserSecret,
+  })
+  if (done.status !== "complete") throw new Error(done.userError.error)
+  return t.withIdentity(sessionIdentity(done.tokens))
+}
+
+export const addPhoto = (type = "image/jpeg") =>
+  t.run(async (ctx) => {
+    const id = await ctx.storage.store(new Blob(["photo"], { type }))
+    // The test storage keeps the type only if it is set on the record.
+    await ctx.db.patch(id as never, { contentType: type } as never)
+    return id
+  })
+
+/** Someone signed in with a finished profile. */
+export async function member(email: string, changes: Partial<typeof answers> = {}) {
+  const person = await signUp(email)
+  await person.mutation(api.profiles.complete, { ...answers, ...changes, photoIds: [await addPhoto()] })
+  return person
+}

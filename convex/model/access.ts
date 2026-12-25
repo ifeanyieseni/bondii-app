@@ -1,0 +1,35 @@
+import { getAuthUserId } from "@convex-dev/auth/server"
+import { ConvexError } from "convex/values"
+import { ACCOUNT_CLOSED } from "../../lib/account"
+import type { Doc, Id } from "../_generated/dataModel"
+import type { MutationCtx, QueryCtx } from "../_generated/server"
+
+/** Stops the request with a message that is safe to show on screen. */
+export function fail(message: string): never {
+  throw new ConvexError(message)
+}
+
+export async function requireUserId(ctx: QueryCtx | MutationCtx): Promise<Id<"users">> {
+  const userId = await getAuthUserId(ctx)
+  const user = userId === null ? null : await ctx.db.get("users", userId)
+  if (user === null) fail("Log in to continue")
+  return user._id
+}
+
+export async function findProfile(
+  ctx: QueryCtx | MutationCtx,
+  userId: Id<"users">
+): Promise<Doc<"profiles"> | null> {
+  return await ctx.db
+    .query("profiles")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .unique()
+}
+
+/** Someone who is signed in, has finished their profile and may use Bondii. */
+export async function requireMember(ctx: QueryCtx | MutationCtx): Promise<Doc<"profiles">> {
+  const profile = await findProfile(ctx, await requireUserId(ctx))
+  if (profile === null) fail("Finish your profile to continue")
+  if (profile.closed) fail(ACCOUNT_CLOSED)
+  return profile
+}

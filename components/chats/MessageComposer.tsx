@@ -1,0 +1,110 @@
+"use client"
+
+import { insertAtTop, useMutation } from "convex/react"
+import type { OptimisticUpdate } from "convex/browser"
+import type { FunctionArgs } from "convex/server"
+import { SendHorizontal } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { useRef, useState } from "react"
+import { api } from "@/convex/_generated/api"
+import type { Id } from "@/convex/_generated/dataModel"
+import { SENDING } from "@/components/chats/MessageList"
+import { FieldError } from "@/components/ui/field"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+} from "@/components/ui/input-group"
+import { MAX_MESSAGE_LENGTH } from "@/lib/chat-rules"
+import { errorMessage } from "@/lib/error-message"
+import { firstName } from "@/lib/people"
+import { useMemberQuery } from "@/lib/use-member-query"
+
+type Send = typeof api.chats.send
+
+/** Shows the message at once, and takes it back if the server refuses it. */
+const showAtOnce: OptimisticUpdate<FunctionArgs<Send>> = (store, { roomId, body }) => {
+  const me = store.getQuery(api.users.me, {})
+  if (!me?.name) return
+  insertAtTop({
+    paginatedQuery: api.chats.messages,
+    argsToMatch: { roomId },
+    localQueryStore: store,
+    item: {
+      _id: `${SENDING}${crypto.randomUUID()}` as Id<"messages">,
+      body: body.trim(),
+      sentAt: Date.now(), // Runs when a message is sent, not while drawing the page.
+      isMine: true,
+      author: { userId: me.userId, name: firstName(me.name), photoUrl: me.photoUrl },
+    },
+  })
+}
+
+export function MessageComposer({ roomId, name }: { roomId: Id<"rooms">; name: string }) {
+  const router = useRouter()
+  useMemberQuery(api.users.me, {}) // Keeps your name and photo loaded for showAtOnce.
+  const send = useMutation(api.chats.send).withOptimisticUpdate(showAtOnce)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const [body, setBody] = useState("")
+  const [error, setError] = useState<string | null>(null)
+
+  const handleSend = async () => {
+    const text = body.trim()
+    if (!text) return
+    setBody("")
+    setError(null)
+    input.current?.focus()
+    try {
+      if ((await send({ roomId, body: text })) === "closed") router.refresh()
+    } catch (problem) {
+      setError(errorMessage(problem))
+      // Puts the words back, unless the person has started typing something else.
+      setBody((current) => current || text)
+    }
+  }
+
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return
+    // On a phone, Enter starts a new line and the button sends.
+    if (window.matchMedia("(pointer: coarse)").matches) return
+    event.preventDefault()
+    handleSend()
+  }
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        handleSend()
+      }}
+      className="flex flex-col gap-2 px-6 pt-2 pb-6"
+    >
+      {error && <FieldError>{error}</FieldError>}
+      <InputGroup className="h-auto">
+        <InputGroupTextarea
+          ref={input}
+          aria-label={`Message ${name}`}
+          placeholder="Type a message"
+          rows={1}
+          maxLength={MAX_MESSAGE_LENGTH}
+          className="max-h-32 min-h-0"
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          onKeyDown={handleKeyDown}
+        />
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton
+            type="submit"
+            variant="default"
+            size="icon-sm"
+            aria-label="Send message"
+            disabled={!body.trim()}
+          >
+            <SendHorizontal />
+          </InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>
+    </form>
+  )
+}

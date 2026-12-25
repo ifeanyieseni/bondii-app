@@ -1,0 +1,285 @@
+import { getAuthUserId } from "@convex-dev/auth/server"
+import { describe, expect, test, vi } from "vitest"
+import { api, internal } from "./_generated/api"
+import type { Id } from "./_generated/dataModel"
+import {
+  addPhoto, answers, codeFor, FIRST_PAGE, member, PASSWORD, signUp, startSignUp, t, visitor,
+} from "../tests/app"
+
+const outing = {
+  title: "Picnic",
+  description: "A picnic",
+  category: "Picnic",
+  startsAt: "2027-02-14T16:00:00+01:00",
+  endsAt: "2027-02-14T20:00:00+01:00",
+  area: "Yaba, Lagos",
+  meetingPoint: "Secret gate 4",
+  priceKobo: 500_000,
+  spotsTotal: 10,
+}
+
+
+describe("signing up", () => {
+  test("needs the emailed link, in the browser that asked for it", async () => {
+    const email = "ada@example.com"
+    const browserSecret = await startSignUp(email)
+
+    const early = await visitor().mutation(api.auth.signInWithEmailPassword, { email, password: PASSWORD })
+    expect(early.status).toBe("error")
+
+    const otherBrowser = await visitor().mutation(api.auth.completeSignUpWithEmailPassword, {
+      emailCode: await codeFor(email),
+      browserSecret: "someone-else",
+    })
+    expect(otherBrowser.status).toBe("error")
+
+    const wrongCode = await visitor().mutation(api.auth.completeSignUpWithEmailPassword, {
+      emailCode: "1234",
+      browserSecret,
+    })
+    expect(wrongCode.status).toBe("error")
+  })
+
+  test("asking again sends a new link, and only the new one works", async () => {
+    const email = "ada@example.com"
+    const first = { browserSecret: await startSignUp(email), emailCode: await codeFor(email) }
+    const second = { browserSecret: await startSignUp(email), emailCode: await codeFor(email) }
+    expect(second.emailCode).not.toBe(first.emailCode)
+    const done = await visitor().mutation(api.auth.completeSignUpWithEmailPassword, second)
+    expect(done.status).toBe("complete")
+    const old = await visitor().mutation(api.auth.completeSignUpWithEmailPassword, first)
+    expect(old.status).toBe("error")
+  })
+
+  test("a link works once, then the password signs in", async () => {
+    const email = "ada@example.com"
+    const browserSecret = await startSignUp(email)
+    const link = { emailCode: await codeFor(email), browserSecret }
+    expect((await visitor().mutation(api.auth.completeSignUpWithEmailPassword, link)).status).toBe("complete")
+    expect((await visitor().mutation(api.auth.completeSignUpWithEmailPassword, link)).status).toBe("error")
+
+    const wrong = await visitor().mutation(api.auth.signInWithEmailPassword, { email, password: "not-it-at-all" })
+    expect(wrong.status).toBe("error")
+    const right = await visitor().mutation(api.auth.signInWithEmailPassword, { email, password: PASSWORD })
+    expect(right.status).toBe("complete")
+  })
+
+  test("a reset link changes the password", async () => {
+    const email = "ada@example.com"
+    await signUp(email)
+    const started = await visitor().mutation(api.auth.startPasswordRecovery, { email })
+    if (!started.success) throw new Error(started.userError.error)
+    const done = await visitor().mutation(api.auth.completePasswordRecovery, {
+      emailCode: await codeFor(email),
+      browserSecret: started.browserSecret,
+      newPassword: "another-one-for-tests-5530",
+    })
+    expect(done.status).toBe("complete")
+    const old = await visitor().mutation(api.auth.signInWithEmailPassword, { email, password: PASSWORD })
+    expect(old.status).toBe("error")
+  })
+
+  test("one email, one account", async () => {
+    await signUp("ada@example.com")
+    await expect(startSignUp("ADA@example.com")).rejects.toThrow("EMAIL_TAKEN")
+  })
+
+  test("kept emails can't be read, and none are kept, on a live site", async () => {
+    await startSignUp("ada@example.com")
+    vi.stubEnv("LOCAL_DEV", "")
+    expect(await t.query(api.localEmails.latestLink, { to: "ada@example.com" })).toBeNull()
+    await expect(startSignUp("bisi@example.com")).rejects.toThrow("Email is not set up")
+  })
+})
+
+describe("Google", () => {
+  const joinWithGoogle = (profile: { email?: string; emailVerified?: boolean; hostedDomain?: string }) =>
+    visitor().mutation(internal.users.createGoogleUser, {
+      method: { name: "google", profile: { id: "google-1", emailVerified: true, ...profile } },
+    })
+
+  const joinByEmail = async (email: string) => (await signUp(email)).run((ctx) => getAuthUserId(ctx))
+
+  test("a new person gets a new account", async () => {
+    const userId = await joinByEmail("ada@gmail.com")
+    expect(await joinWithGoogle({ email: "bisi@gmail.com" })).not.toBe(userId)
+  })
+
+  test("someone who already joined by email keeps their account", async () => {
+    const userId = await joinByEmail("ada@gmail.com")
+    expect(userId).toBeTruthy()
+    expect(await joinWithGoogle({ email: "ADA@gmail.com" })).toBe(userId)
+    const workId = await joinByEmail("ada@church.example")
+    expect(await joinWithGoogle({ email: "ada@church.example", hostedDomain: "church.example" })).toBe(workId)
+  })
+
+  test("an address Google doesn't run can't open an existing account", async () => {
+    await signUp("ada@example.com")
+    await expect(joinWithGoogle({ email: "ada@example.com" })).rejects.toThrow("Log in with your password")
+    await signUp("ada@gmail.com.example.com")
+    await expect(joinWithGoogle({ email: "ada@gmail.com.example.com" })).rejects.toThrow("already an account")
+  })
+
+  test("a sign-up that was never confirmed can't catch a Google account", async () => {
+    await startSignUp("ada@gmail.com")
+    const googleId = await joinWithGoogle({ email: "ada@gmail.com" })
+    const early = await visitor().mutation(api.auth.signInWithEmailPassword, { email: "ada@gmail.com", password: PASSWORD })
+    expect(early.status).toBe("error")
+    expect(googleId).toBeTruthy()
+  })
+
+  test("needs an email that Google has confirmed", async () => {
+    await expect(joinWithGoogle({ email: "ada@gmail.com", emailVerified: false })).rejects.toThrow("Confirm your email")
+    await expect(joinWithGoogle({})).rejects.toThrow("Confirm your email")
+  })
+
+  test("only returns people to our own website", async () => {
+    await expect(
+      t.mutation(api.auth.startSignInWithGoogle, { redirectTo: "https://evil.example/login" })
+    ).rejects.toThrow(/redirectTo/)
+  })
+
+  test("a made-up code signs nobody in", async () => {
+    const done = await visitor().mutation(api.auth.completeSignInWithGoogle, { code: "nope", state: "nope" })
+    expect(done.status).toBe("error")
+  })
+
+  test("the button only shows once it is set up", async () => {
+    expect(await t.query(api.users.signInOptions, {})).toEqual({ google: false })
+    vi.stubEnv("AUTH_GOOGLE_CLIENT_ID", "123-test.apps.googleusercontent.com")
+    expect(await t.query(api.users.signInOptions, {})).toEqual({ google: true })
+  })
+})
+
+describe("profiles", () => {
+  test("are cleaned up, saved once, and give back only a name and photo", async () => {
+    const ada = await signUp("ada@example.com")
+    expect(await ada.query(api.users.me)).toMatchObject({ name: null, photoUrl: null })
+
+    const photoIds = [await addPhoto()]
+    await ada.mutation(api.profiles.complete, { ...answers, photoIds })
+    await ada.mutation(api.profiles.complete, { ...answers, fullName: "Second Tap", photoIds })
+
+    const rows = await t.run((ctx) => ctx.db.query("profiles").collect())
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      fullName: "Test Member",
+      phone: "+2348012345678",
+      interests: ["Cooking", "Chess"],
+    })
+    expect(Object.keys((await ada.query(api.users.me))!).sort()).toEqual(["isClosed", "name", "photoUrl", "userId"])
+  })
+
+  test.each([
+    ["under 18", { birthDate: "2009-01-11" }, "at least 18"],
+    ["a made-up date", { birthDate: "1998-02-31" }, "date of birth"],
+    ["an unknown country", { country: "Atlantis" }, "Select your country"],
+    ["a state that isn't in Nigeria", { region: "Texas" }, "Select your state"],
+    ["an interest that isn't offered", { interests: ["<script>"] }, "Select from the interests"],
+    ["no interests", { interests: [] }, "at least one interest"],
+    ["a bad phone number", { phoneNumber: "12ab" }, "valid phone number"],
+    ["a very long name", { fullName: "a".repeat(81) }, "80 characters"],
+    ["an unknown gender", { gender: "x" }, "select a gender"],
+  ])("refuse %s", async (_case, change, message) => {
+    const ada = await signUp("ada@example.com")
+    const photoIds = [await addPhoto()]
+    await expect(
+      ada.mutation(api.profiles.complete, { ...answers, ...change, photoIds })
+    ).rejects.toThrow(message)
+    expect(await t.run((ctx) => ctx.db.query("profiles").collect())).toHaveLength(0)
+  })
+
+  test("accept someone on their 18th birthday", async () => {
+    const ada = await signUp("ada@example.com")
+    const photoIds = [await addPhoto()]
+    await ada.mutation(api.profiles.complete, { ...answers, birthDate: "2009-01-10", photoIds })
+    expect((await ada.query(api.users.me))?.name).toBe("Test Member")
+  })
+
+  test("refuse no photo, a file that isn't a photo, and someone else's photo", async () => {
+    const ada = await signUp("ada@example.com")
+    const save = (photoIds: Id<"_storage">[]) =>
+      ada.mutation(api.profiles.complete, { ...answers, photoIds })
+    await expect(save([])).rejects.toThrow("at least one photo")
+    await expect(save([await addPhoto("text/html")])).rejects.toThrow("Choose a JPG")
+
+    const bisi = await signUp("bisi@example.com")
+    const hers = await addPhoto()
+    await bisi.mutation(api.profiles.complete, { ...answers, photoIds: [hers] })
+    await expect(save([hers])).rejects.toThrow("can't be used")
+  })
+
+  test("need a signed-in person", async () => {
+    await expect(t.mutation(api.profiles.createUploadUrl)).rejects.toThrow("Log in")
+    await expect(
+      t.mutation(api.profiles.complete, { ...answers, photoIds: [await addPhoto()] })
+    ).rejects.toThrow("Log in")
+    expect(await t.query(api.users.me)).toBeNull()
+  })
+})
+
+describe("outings", () => {
+  test("are only for members who finished their profile", async () => {
+    const id = await t.mutation(internal.outings.create, outing)
+    await expect(t.query(api.outings.list, { paginationOpts: FIRST_PAGE })).rejects.toThrow("Log in")
+    await expect(t.query(api.outings.get, { id })).rejects.toThrow("Log in")
+    const halfway = await signUp("ada@example.com")
+    await expect(halfway.query(api.outings.get, { id })).rejects.toThrow("Finish your profile")
+  })
+
+  test("come soonest first and never give away the meeting point", async () => {
+    await t.mutation(internal.outings.create, outing)
+    await t.mutation(internal.outings.create, {
+      ...outing,
+      title: "Sooner",
+      startsAt: "2027-01-20T16:00:00+01:00",
+      endsAt: "2027-01-20T18:00:00+01:00",
+    })
+    const ada = await member("ada@example.com")
+    const { page } = await ada.query(api.outings.list, { paginationOpts: FIRST_PAGE })
+    expect(page.map((item) => item.title)).toEqual(["Sooner", "Picnic"])
+    expect(page[1].spotsLeft).toBe(10)
+    const one = await ada.query(api.outings.get, { id: page[1]._id })
+    expect(JSON.stringify([page, one])).not.toContain("Secret gate 4")
+  })
+
+  test("leave the list when they start, unless they were moved", async () => {
+    const id = await t.mutation(internal.outings.create, outing)
+    const ada = await member("ada@example.com")
+    await t.mutation(internal.outings.close, { id }) // Too early
+    expect(await ada.query(api.outings.get, { id })).not.toBeNull()
+    vi.setSystemTime(new Date("2027-02-14T15:00:00Z"))
+    await t.mutation(internal.outings.close, { id })
+    await t.mutation(internal.outings.close, { id })
+    expect(await ada.query(api.outings.get, { id })).toBeNull()
+    expect((await ada.query(api.outings.list, { paginationOpts: FIRST_PAGE })).page).toEqual([])
+  })
+
+  test("a wrong link gives nothing instead of an error", async () => {
+    const ada = await member("ada@example.com")
+    expect(await ada.query(api.outings.get, { id: "999" })).toBeNull()
+    const user = await t.run((ctx) => ctx.db.query("users").first())
+    expect(await ada.query(api.outings.get, { id: user!._id })).toBeNull()
+  })
+
+  test.each([
+    ["in the past", { startsAt: "2026-01-01T10:00:00+01:00" }, "in the future"],
+    ["with no time zone", { startsAt: "2027-02-14T16:00:00" }, "time zone"],
+    ["ending before it starts", { endsAt: "2027-02-14T15:00:00+01:00" }, "after startsAt"],
+    ["with part of a kobo", { priceKobo: 10.5 }, "whole number"],
+    ["with a price below zero", { priceKobo: -1 }, "whole number"],
+    ["with no spaces", { spotsTotal: 0 }, "whole number"],
+    ["with an empty title", { title: "  " }, "title is empty"],
+    ["with a picture from another site", { imageUrl: "https://example.com/a.png" }, "unsplash"],
+  ])("can't be added %s", async (_case, change, message) => {
+    await expect(t.mutation(internal.outings.create, { ...outing, ...change })).rejects.toThrow(message)
+  })
+
+  test("samples are added once, and never on a live site", async () => {
+    await t.mutation(internal.seed.sampleOutings)
+    await t.mutation(internal.seed.sampleOutings)
+    expect(await t.run((ctx) => ctx.db.query("outings").collect())).toHaveLength(4)
+    vi.stubEnv("LOCAL_DEV", "")
+    await expect(t.mutation(internal.seed.sampleOutings)).rejects.toThrow("local development only")
+  })
+})

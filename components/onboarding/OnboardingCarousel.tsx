@@ -65,8 +65,8 @@ export function OnboardingCarousel() {
             <div
               key={i}
               className={cn(
-                "w-2 h-2 rounded-full transition-colors duration-300",
-                current === i ? "bg-[#FFB800]" : "bg-[#4B4B4B]"
+                "w-2 h-2 rounded-full transition-colors",
+                current === i ? "bg-brand-gold" : "bg-[#4B4B4B]"
               )}
             />
           ))}
@@ -74,18 +74,14 @@ export function OnboardingCarousel() {
 
         {/* Action Buttons */}
         <div className="w-full flex flex-col items-center gap-4 mb-4">
-         <Link href="/signup">
-          <Button
-            className="w-full h-14 rounded-full text-lg font-medium bg-gradient-to-b from-[#E68A00] to-[#992600] border-none hover:opacity-90 transition-opacity"
-          >
-            Create an account
+          <Button asChild variant="brand" size="xl">
+            <Link href="/signup">Create an account</Link>
           </Button>
-         </Link>
-          
+
           <div className="text-sm text-gray-400">
             Already have an account?{" "}
-            <Link href="/login" className="text-[#A32E14] font-semibold cursor-pointer hover:underline">
-              Sign in
+            <Link href="/login" className="text-brand-gold font-semibold cursor-pointer hover:underline">
+              Log in
             </Link>
           </div>
         </div>

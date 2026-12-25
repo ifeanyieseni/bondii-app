@@ -1,0 +1,26 @@
+import { convexAuthNextjsProxy, nextjsProxyRedirect } from "@/lib/convexAuth"
+
+// Signed-out visitors can open these. Everything else sends them to log in.
+const PUBLIC_PAGES = [
+  "/",
+  "/login",
+  "/signup",
+  "/validate-email",
+  "/forgot-password",
+  "/reset-password",
+  "/guidelines",
+]
+// There is nothing here for someone who is already signed in.
+const SIGNED_OUT_PAGES = ["/", "/login", "/signup"]
+
+export default convexAuthNextjsProxy(async (request, { isAuthenticated }) => {
+  const { pathname } = request.nextUrl
+  const signedIn = await isAuthenticated()
+  if (!signedIn && !PUBLIC_PAGES.includes(pathname)) return nextjsProxyRedirect(request, "/login")
+  if (signedIn && SIGNED_OUT_PAGES.includes(pathname)) return nextjsProxyRedirect(request, "/dashboard")
+})
+
+export const config = {
+  // Skips the /auth handlers, which set their own cookies, and picture files.
+  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|.*\\.(?:png|jpg|svg|ico|webp)$).*)"],
+}

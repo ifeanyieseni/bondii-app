@@ -1,148 +1,81 @@
 "use client"
 
-import React from "react"
-import { useForm } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
-import * as z from "zod"
+import Link from "next/link"
+import type { UseFormReturn } from "react-hook-form"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Field, FieldLabel, FieldContent } from "@/components/ui/field"
-import Image from "next/image"
-import { Eye, EyeOff } from "lucide-react"
-
-const signupSchema = z.object({
-  email: z.string().email("Invalid email address"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
-  confirmPassword: z.string(),
-}).refine((data) => data.password === data.confirmPassword, {
-  message: "Passwords don't match",
-  path: ["confirmPassword"],
-})
-
-type SignupFormValues = z.infer<typeof signupSchema>
+import { Field, FieldContent, FieldError, FieldLabel } from "@/components/ui/field"
+import { GoogleSignIn } from "@/components/auth/GoogleSignIn"
+import { GuidelinesNotice } from "@/components/auth/GuidelinesNotice"
+import { NewPasswordFields } from "@/components/auth/NewPasswordFields"
+import { StepHeading } from "@/components/onboarding/StepHeading"
+import type { AccountFormValues } from "@/lib/auth-schemas"
+import { formInputClassName, formLabelClassName, inlineLinkClassName } from "@/lib/form-styles"
 
 interface AccountStepProps {
-  onNext: (data: SignupFormValues) => void
-  onSignIn: () => void
+  form: UseFormReturn<AccountFormValues>
+  onNext: () => Promise<unknown>
+  /** True when Google has just sent the person back here. */
+  isReturning: boolean
 }
 
-export function AccountStep({ onNext, onSignIn }: AccountStepProps) {
+export function AccountStep({ form, onNext, isReturning }: AccountStepProps) {
   const {
     register,
     handleSubmit,
-    formState: { errors },
-  } = useForm<SignupFormValues>({
-    resolver: zodResolver(signupSchema),
-  })
-
-  const [showPassword, setShowPassword] = React.useState(false)
-  const [showConfirmPassword, setShowConfirmPassword] = React.useState(false)
+    formState: { errors, isSubmitting },
+  } = form
 
   return (
-    <div className="flex-1 flex flex-col justify-between">
-      <form onSubmit={handleSubmit(onNext)} className="space-y-5">
-        <Field>
-          <FieldLabel className="text-white/60 text-sm font-normal">Email</FieldLabel>
+    <div className="flex-1 flex flex-col justify-between gap-8">
+      <div className="flex flex-col gap-5">
+      <div className="mb-3"><StepHeading title="Create your account" /></div>
+      <form noValidate onSubmit={handleSubmit(onNext)} className="flex flex-col gap-5">
+        <Field data-invalid={!!errors.email}>
+          <FieldLabel htmlFor="email" className={formLabelClassName}>Email</FieldLabel>
           <FieldContent>
             <Input
               {...register("email")}
+              id="email"
+              type="email"
+              autoComplete="username"
               placeholder="Enter your email address"
-              className="bg-[#1A1A1A] border-none h-14 rounded-2xl px-5 text-white placeholder:text-white/20 focus:ring-1 focus:ring-brand-orange/50"
+              aria-invalid={!!errors.email}
+              className={formInputClassName}
             />
-            {errors.email && <span className="text-red-500 text-xs mt-1">{errors.email.message}</span>}
+            <FieldError errors={[errors.email]} />
           </FieldContent>
         </Field>
 
-        <Field>
-          <FieldLabel className="text-white/60 text-sm font-normal">Password</FieldLabel>
-          <FieldContent>
-            <div className="relative">
-              <Input
-                {...register("password")}
-                type={showPassword ? "text" : "password"}
-                placeholder="Create a password"
-                className="bg-[#1A1A1A] border-none h-14 rounded-2xl px-5 text-white placeholder:text-white/20 focus:ring-1 focus:ring-brand-orange/50 pr-12 w-full"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-white/40 hover:text-white transition-colors"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-              </button>
-            </div>
-            {errors.password && <span className="text-red-500 text-xs mt-1">{errors.password.message}</span>}
-          </FieldContent>
-        </Field>
-
-        <Field>
-          <FieldLabel className="text-white/60 text-sm font-normal">Confirm password</FieldLabel>
-          <FieldContent>
-            <div className="relative">
-              <Input
-                {...register("confirmPassword")}
-                type={showConfirmPassword ? "text" : "password"}
-                placeholder="Rewrite yor password"
-                className="bg-[#1A1A1A] border-none h-14 rounded-2xl px-5 text-white placeholder:text-white/20 focus:ring-1 focus:ring-brand-orange/50 pr-12 w-full"
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-white/40 hover:text-white transition-colors"
-                aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-              >
-                {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-              </button>
-            </div>
-            {errors.confirmPassword && <span className="text-red-500 text-xs mt-1">{errors.confirmPassword.message}</span>}
-          </FieldContent>
-        </Field>
+        <NewPasswordFields
+          password={register("password")}
+          confirmPassword={register("confirmPassword")}
+          errors={errors}
+        />
+        <FieldError errors={[errors.root]} />
 
         <Button
           type="submit"
-          className="w-full h-14 rounded-full text-lg font-medium bg-brand-gradient border-none hover:opacity-90 transition-opacity mt-2"
+          disabled={isSubmitting}
+          variant="brand"
+          size="xl"
+          className="mt-2"
         >
-          Create an account
+          {isSubmitting ? "Creating your account…" : "Create an account"}
         </Button>
       </form>
 
-      {/* Social Divider */}
-      <div className="relative my-8">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-transparent" />
-        </div>
-        <div className="relative flex justify-center text-sm">
-          <span className="bg-black px-4 text-white/60">Or continue with</span>
-        </div>
-      </div>
-
-      {/* Social Buttons */}
-      <div className="flex justify-center gap-6 mb-8">
-        <SocialButton icon="/images/google-icon.png" alt="Google" />
-        <SocialButton icon="/images/facebook-icon.png" alt="Facebook" />
-        <SocialButton icon="/images/apple-icon.png" alt="Apple" />
+      <GoogleSignIn isReturning={isReturning} />
+      <GuidelinesNotice />
       </div>
 
       {/* Footer */}
-      <div className="text-center text-sm text-white/80">
+      <div className="text-center text-sm text-white/60">
         Already have an account?{" "}
-        <button onClick={onSignIn} className="text-[#A32E14] font-semibold hover:underline">
-          Sign In
-        </button>
+        <Link href="/login" className={inlineLinkClassName}>
+          Log in
+        </Link>
       </div>
     </div>
-  )
-}
-
-function SocialButton({ icon, alt }: { icon: string; alt: string }) {
-  return (
-    <button className="w-12 h-12 rounded-full bg-white flex items-center justify-center overflow-hidden hover:opacity-80 transition-opacity">
-      <div className="relative w-6 h-6">
-        {/* We use a placeholder since the image is not available yet, but using the actual src for implementation */}
-        <div className="w-full h-full bg-slate-200 rounded-sm" /> 
-        {/* <Image src={icon} alt={alt} fill className="object-contain" /> */}
-      </div>
-    </button>
   )
 }

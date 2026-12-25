@@ -1,0 +1,14 @@
+import { OutingDetails } from "@/components/outings/OutingDetails"
+import { BackButton } from "@/components/ui/back-button"
+
+export const metadata = { title: "Outing | Bondii" }
+
+export default async function OutingPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  return (
+    <main className="flex flex-col gap-4 px-6 pt-4 pb-32 text-foreground">
+      <BackButton fallbackHref="/outings" />
+      <OutingDetails id={id} />
+    </main>
+  )
+}

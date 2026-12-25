@@ -2,6 +2,7 @@
 
 import React from "react"
 import { ChevronLeft } from "lucide-react"
+import { CircularIconButton } from "@/components/ui/circular-icon-button"
 import { cn } from "@/lib/utils"
 
 interface SignUpLayoutProps {
@@ -9,7 +10,6 @@ interface SignUpLayoutProps {
   currentStep: number
   totalSteps: number
   onBack?: () => void
-  title?: string
   className?: string
 }
 
@@ -18,27 +18,25 @@ export function SignUpLayout({
   currentStep,
   totalSteps,
   onBack,
-  title,
   className,
 }: SignUpLayoutProps) {
   return (
-    <div className={cn("flex flex-col min-h-svh bg-black text-white px-6 pt-6 pb-24", className)}>
+    <div className={cn("flex flex-col min-h-svh bg-black text-white px-6 pt-6 pb-16", className)}>
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
-        <button
+        <CircularIconButton
+          icon={ChevronLeft}
+          type="button"
+          aria-label="Go back"
+          iconClassName="size-6"
           onClick={onBack}
-          className="w-10 h-10 flex items-center justify-center rounded-full bg-[#1A1A1A] text-white/60 hover:text-white transition-colors"
-        >
-          <ChevronLeft className="w-6 h-6" />
-        </button>
-        <div className="w-10 h-10 flex items-center justify-center rounded-full border border-white/20 text-xs font-medium text-white/80">
+          disabled={!onBack}
+          className="disabled:invisible"
+        />
+        <div className="w-10 h-10 flex items-center justify-center rounded-full border border-white/20 text-xs font-medium text-white/80 tabular-nums">
           {currentStep}/{totalSteps}
         </div>
       </div>
-
-      {title && (
-        <h1 className="text-2xl font-bold font-sans text-center mb-8">{title}</h1>
-      )}
 
       {/* Content */}
       <div className="flex-1 flex flex-col">

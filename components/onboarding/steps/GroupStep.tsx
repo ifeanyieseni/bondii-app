@@ -8,7 +8,7 @@ export function GroupStep() {
       {/* Visual Section */}
       <div className="relative w-full aspect-square max-w-[340px] sm:max-w-[400px] mb-8 flex-shrink-0 flex items-center justify-center">
         {/* Dashed Gold Border Frame */}
-         <div className="absolute inset-4 border-[2px] border-dashed border-[#FFB800] rounded-[48px] z-0" />
+         <div className="absolute inset-4 border-[2px] border-dashed border-brand-gold rounded-[48px] z-0" />
          
         {/* Main Group Image */}
         <div className="relative w-[280px] sm:w-[320px] h-[320px] sm:h-[380px] rounded-[48px] overflow-hidden z-10">
@@ -38,7 +38,7 @@ export function GroupStep() {
         </div>
 
         {/* Background glow */}
-        <div className="absolute inset-0 m-auto w-48 h-48 bg-[#FFB800] rounded-full blur-[90px] opacity-15 z-0" />
+        <div className="absolute inset-0 m-auto w-48 h-48 bg-brand-gold rounded-full blur-[90px] opacity-15 z-0" />
       </div>
 
       {/* Text Section */}
@@ -47,7 +47,7 @@ export function GroupStep() {
           Hang out in a group
         </h1>
         <p className="text-gray-400 text-lg px-4">
-          Create or join group hangouts when you don't want a one-on-one meetup.
+          Create or join group hangouts when you don&apos;t want a one-on-one meetup.
         </p>
       </div>
     </div>

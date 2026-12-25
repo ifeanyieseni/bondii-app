@@ -8,14 +8,14 @@ export function ValentineStep() {
       {/* Visual Section */}
       <div className="relative w-full aspect-square max-w-[320px] sm:max-w-[380px] mb-8 flex-shrink-0">
         {/* Floating Icons */}
-        <div className="absolute top-[10%] left-[45%] z-10 text-[#FFB800] transform -translate-x-1/2 -rotate-12">
-          <CircleHelp size={28} fill="currentColor" />
+        <div className="absolute top-[10%] left-[45%] z-10 text-brand-gold transform -translate-x-1/2 -rotate-12">
+          <CircleHelp size={28} fill="currentColor" stroke="black" />
         </div>
-        <div className="absolute top-[20%] right-[10%] z-10 text-[#FFB800] transform rotate-12">
-          <Frown size={28} fill="currentColor" />
+        <div className="absolute top-[20%] right-[10%] z-10 text-brand-gold transform rotate-12">
+          <Frown size={28} fill="currentColor" stroke="black" />
         </div>
-        <div className="absolute bottom-[25%] left-[0%] z-10 text-[#FFB800] transform -rotate-12">
-          <Frown size={28} fill="currentColor" />
+        <div className="absolute bottom-[25%] left-[0%] z-10 text-brand-gold transform -rotate-12">
+          <Frown size={28} fill="currentColor" stroke="black" />
         </div>
         
         {/* Slanted Images */}
@@ -45,7 +45,7 @@ export function ValentineStep() {
         </div>
         
         {/* Blur glow behind */}
-        <div className="absolute bottom-[10%] left-1/2 -translate-x-1/2 w-24 h-24 bg-[#FFB800] rounded-full blur-3xl opacity-30 z-10" />
+        <div className="absolute bottom-[10%] left-1/2 -translate-x-1/2 w-24 h-24 bg-brand-gold rounded-full blur-3xl opacity-30 z-10" />
       </div>
 
       {/* Text Section */}

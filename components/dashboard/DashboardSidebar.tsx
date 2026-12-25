@@ -1,111 +1,80 @@
 "use client"
 
-import React from "react"
+import { useAuthActions } from "@convex-dev/auth/react"
+import { useQuery } from "convex/react"
+import { Ban, LogOut, Menu, ShieldCheck, User } from "lucide-react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useState } from "react"
+import { api } from "@/convex/_generated/api"
+import { PersonAvatar } from "@/components/people/PersonPhoto"
+import { CircularIconButton } from "@/components/ui/circular-icon-button"
 import {
   Sheet,
-  SheetContent,
-  SheetTrigger,
   SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
   SheetTitle,
-  SheetDescription
+  SheetTrigger,
 } from "@/components/ui/sheet"
-import { Switch } from "@/components/ui/switch"
-import { 
-  User, 
-  Wallet, 
-  Bell, 
-  Settings, 
-  Lock, 
-  Gift, 
-  HelpCircle,
-  LogOut, 
-  SlidersHorizontal 
-} from "lucide-react"
-import { CircularIconButton } from "@/components/ui/circular-icon-button"
-import Image from "next/image"
-import { Profile } from "@/types/dashboard"
+
+const itemClassName =
+  "flex w-full items-center gap-4 rounded-xl p-3 text-left text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand-gold"
 
 export function DashboardSidebar() {
-  const menuItems = [
-    { icon: User, label: "Profile setting" },
-    { icon: Wallet, label: "My Wallet" },
-    { icon: Bell, label: "Notifications" },
-    { icon: Settings, label: "Settings" },
-    { icon: Lock, label: "Terms and conditions" },
-    { icon: Gift, label: "Gift" },
-    { icon: HelpCircle, label: "Get help" },
+  const router = useRouter()
+  const user = useQuery(api.users.me)
+  const { signOut } = useAuthActions()
+  const [isSigningOut, setIsSigningOut] = useState(false)
+
+  const handleSignOut = async () => {
+    setIsSigningOut(true)
+    try {
+      await signOut()
+    } finally {
+      router.replace("/login")
+    }
+  }
+
+  const links = [
+    { icon: User, label: "My profile", href: user ? `/people/${user.userId}` : "/dashboard" },
+    { icon: Ban, label: "Blocked people", href: "/blocked" },
+    { icon: ShieldCheck, label: "Community guidelines", href: "/guidelines" },
   ]
 
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <CircularIconButton icon={SlidersHorizontal} />
+        <CircularIconButton icon={Menu} type="button" aria-label="Open menu" />
       </SheetTrigger>
-      <SheetContent 
-        side="left" 
-        className="w-[85%] sm:w-[380px] bg-[#121212] border-r-white/10 p-0 text-white overflow-y-auto no-scrollbar"
-        showCloseButton={false}
-      >
-        <SheetTitle className="sr-only">Navigational Sidebar</SheetTitle>
-        <SheetDescription className="sr-only">Access your profile settings, wallet, notifications, and more.</SheetDescription>
-        <div className="flex flex-col h-full p-6">
-          {/* Profile Header */}
-          <div className="w-full h-16 rounded-full bg-brand-gradient p-1 flex items-center gap-3 mb-8 cursor-pointer hover:opacity-90 transition-opacity">
-            <div className="h-full aspect-square rounded-full overflow-hidden border-2 border-white/20 relative">
-               <Image 
-                src="/images/profile-promise.png" 
-                alt="Profile" 
-                fill
-                sizes="64px"
-                className="object-cover" 
-               />
-            </div>
-            <div className="flex-1">
-               <h3 className="font-bold text-black text-lg">Promise Onyema</h3>
-            </div>
+      <SheetContent side="left">
+        <SheetHeader>
+          <div className="flex min-w-0 items-center gap-3">
+            <PersonAvatar url={user?.photoUrl ?? null} />
+            <SheetTitle className="truncate">{user?.name ?? "Your profile"}</SheetTitle>
           </div>
-
-          {/* Menu Items */}
-          <div className="space-y-6 flex-1">
-            {menuItems.map((item, index) => {
-              const Icon = item.icon
-              return (
-                <button key={index} className="flex items-center gap-4 text-white/60 hover:text-brand-gold transition-colors w-full text-left group">
-                  <Icon className="w-6 h-6 group-hover:text-brand-gold" />
-                  <span className="text-base font-medium">{item.label}</span>
-                </button>
-              )
-            })}
-
-            {/* Deactivate Account */}
-            <div className="flex items-center justify-between pt-4">
-               <div className="flex items-center gap-4 text-white/60">
-                  <div className="w-6 h-6 flex items-center justify-center border-2 border-white/60 rounded-full p-0.5">
-                    <div className="w-full h-full rounded-full border border-white/60" /> {/* Abstract icon for deactivate */}
-                  </div>
-                  <span className="text-base font-medium">Deactivate Account</span>
-               </div>
-               <Switch className="data-[state=checked]:bg-brand-gold" />
-            </div>
-
-            {/* Sign Out */}
-            <button className="flex items-center gap-4 text-white/60 hover:text-red-500 transition-colors w-full text-left mt-4">
-              <LogOut className="w-6 h-6" />
-              <span className="text-base font-medium">Sign out</span>
-            </button>
-          </div>
-
-          {/* Premium Card */}
-          <div className="mt-8 relative w-full rounded-3xl bg-brand-gradient p-6 text-center shadow-lg">
-             <div className="absolute top-0 left-0 w-full h-full bg-white/10 rounded-3xl pointer-events-none" />
-             <p className="text-black font-semibold text-sm mb-4 leading-tight">
-               Go Premium to get the<br/>Verification badge
-             </p>
-             <button className="bg-black text-brand-gold font-bold text-sm px-6 py-3 rounded-full hover:bg-black/80 transition-colors w-full">
-               Go Premium
-             </button>
-          </div>
-        </div>
+          <SheetDescription className="sr-only">Your profile, safety and sign out</SheetDescription>
+        </SheetHeader>
+        <nav aria-label="Account" className="flex flex-col gap-1 px-3">
+          {links.map(({ icon: Icon, label, href }) => (
+            <SheetClose asChild key={label}>
+              <Link href={href} className={itemClassName}>
+                <Icon aria-hidden className="size-5" />
+                {label}
+              </Link>
+            </SheetClose>
+          ))}
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={isSigningOut}
+            className={itemClassName}
+          >
+            <LogOut aria-hidden className="size-5" />
+            {isSigningOut ? "Signing out…" : "Sign out"}
+          </button>
+        </nav>
       </SheetContent>
     </Sheet>
   )

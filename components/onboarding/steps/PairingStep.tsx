@@ -17,7 +17,7 @@ export function PairingStep() {
       {/* Visual Section */}
       <div className="relative w-full aspect-square max-w-[340px] sm:max-w-[400px] mb-8 flex-shrink-0 flex items-center justify-center">
         {/* Circular Dashed Path */}
-        <div className="absolute inset-0 border-[1.5px] border-dashed border-[#FFB800]/40 rounded-full scale-[0.85]" />
+        <div className="absolute inset-0 border-[1.5px] border-dashed border-brand-gold/40 rounded-full scale-[0.85]" />
         
         {/* Floating Avatars on the path */}
         {avatars.map((avatar, i) => (
@@ -41,11 +41,11 @@ export function PairingStep() {
         ))}
 
         {/* Location Pins */}
-        <div className="absolute top-[35%] left-[5%] z-30 text-[#FFB800] drop-shadow-lg">
+        <div className="absolute top-[35%] left-[5%] z-30 text-brand-gold drop-shadow-lg">
           <MapPin size={28} fill="currentColor" />
         </div>
-        <div className="absolute top-[20%] right-[15%] z-30 text-[#FFB800] drop-shadow-lg">
-          <div className="bg-[#FFB800] rounded-full p-1.5 border-2 border-black">
+        <div className="absolute top-[20%] right-[15%] z-30 text-brand-gold drop-shadow-lg">
+          <div className="bg-brand-gold rounded-full p-1.5 border-2 border-black">
              <MapPin size={14} fill="black" stroke="black" />
           </div>
         </div>
@@ -61,7 +61,7 @@ export function PairingStep() {
         </div>
 
         {/* Gold Glow */}
-        <div className="absolute inset-x-0 bottom-0 top-0 m-auto w-32 h-48 bg-[#FFB800] rounded-full blur-3xl opacity-20 z-0" />
+        <div className="absolute inset-x-0 bottom-0 top-0 m-auto w-32 h-48 bg-brand-gold rounded-full blur-3xl opacity-20 z-0" />
       </div>
 
       {/* Text Section */}

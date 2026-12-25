@@ -1,0 +1,137 @@
+import { paginationOptsValidator, paginationResultValidator } from "convex/server"
+import { v } from "convex/values"
+import { mutation, query } from "./_generated/server"
+import { fail, requireMember } from "./model/access"
+import { limitTo } from "./model/limits"
+import { findChoice, findVisible, likeEachOther, personCard, toCard } from "./model/people"
+import { findDirectRoom, openDirectRoom } from "./model/rooms"
+import { ageOn } from "../lib/people"
+
+/**
+ * Members to meet, newest first. Leaves out you, anyone you already answered, and
+ * anyone blocked, so a page can come back short or even empty before the end.
+ */
+export const list = query({
+  args: {
+    paginationOpts: paginationOptsValidator,
+    gender: v.optional(v.string()),
+    country: v.optional(v.string()),
+    minAge: v.optional(v.number()),
+    maxAge: v.optional(v.number()),
+  },
+  returns: paginationResultValidator(personCard),
+  handler: async (ctx, { paginationOpts, gender, country, minAge, maxAge }) => {
+    const me = await requireMember(ctx)
+    const result = await ctx.db.query("profiles").order("desc").paginate(paginationOpts)
+    const page = []
+    for (const profile of result.page) {
+      if (profile.userId === me.userId) continue
+      if (gender !== undefined && profile.gender !== gender) continue
+      if (country !== undefined && profile.country !== country) continue
+      const age = ageOn(profile.birthDate, Date.now())
+      if (age < (minAge ?? 0) || age > (maxAge ?? Infinity)) continue
+      if ((await findChoice(ctx, me.userId, profile.userId)) !== null) continue
+      if ((await findVisible(ctx, me.userId, profile.userId)) === null) continue
+      page.push(await toCard(ctx, profile))
+    }
+    return { ...result, page }
+  },
+})
+
+const personDetails = personCard.extend({
+  occupation: v.string(),
+  lookingFor: v.string(),
+  photoUrls: v.array(v.string()),
+  isMe: v.boolean(),
+  liked: v.boolean(),
+  likesYou: v.boolean(),
+  roomId: v.union(v.id("rooms"), v.null()), // Set once you both like each other
+})
+
+/** One member, or null when the link is wrong or you can't see each other. */
+export const get = query({
+  args: { id: v.string() },
+  returns: v.union(v.null(), personDetails),
+  handler: async (ctx, args) => {
+    const me = await requireMember(ctx)
+    const userId = ctx.db.normalizeId("users", args.id)
+    const profile = userId === null ? null : await findVisible(ctx, me.userId, userId)
+    if (userId === null || profile === null) return null
+    const liked = (await findChoice(ctx, me.userId, userId))?.choice === "like"
+    const likesYou = (await findChoice(ctx, userId, me.userId))?.choice === "like"
+    const room = liked && likesYou ? await findDirectRoom(ctx, me.userId, userId) : null
+    const photos = await Promise.all(profile.photoIds.map((photoId) => ctx.storage.getUrl(photoId)))
+    return {
+      ...(await toCard(ctx, profile)),
+      occupation: profile.occupation,
+      lookingFor: profile.lookingFor,
+      photoUrls: photos.filter((url) => url !== null),
+      isMe: userId === me.userId,
+      liked,
+      likesYou,
+      roomId: room?._id ?? null,
+    }
+  },
+})
+
+/** People who like you, or people you like. */
+export const likes = query({
+  args: {
+    direction: v.union(v.literal("received"), v.literal("sent")),
+    paginationOpts: paginationOptsValidator,
+  },
+  returns: paginationResultValidator(
+    personCard.extend({ roomId: v.union(v.id("rooms"), v.null()) })
+  ),
+  handler: async (ctx, { direction, paginationOpts }) => {
+    const me = await requireMember(ctx)
+    const received = direction === "received"
+    const choices = received
+      ? ctx.db
+          .query("choices")
+          .withIndex("by_to_and_choice", (q) => q.eq("toId", me.userId).eq("choice", "like"))
+      : ctx.db
+          .query("choices")
+          .withIndex("by_from_and_choice", (q) => q.eq("fromId", me.userId).eq("choice", "like"))
+    const result = await choices.order("desc").paginate(paginationOpts)
+    const page = []
+    for (const { fromId, toId } of result.page) {
+      const userId = received ? fromId : toId
+      const profile = await findVisible(ctx, me.userId, userId)
+      if (profile === null) continue
+      // You already said no to them.
+      if (received && (await findChoice(ctx, me.userId, userId))?.choice === "pass") continue
+      const room = (await likeEachOther(ctx, me.userId, userId))
+        ? await findDirectRoom(ctx, me.userId, userId)
+        : null
+      page.push({ ...(await toCard(ctx, profile)), roomId: room?._id ?? null })
+    }
+    return { ...result, page }
+  },
+})
+
+/** Like, pass, or take the answer back. Gives the chat when you both like each other. */
+export const choose = mutation({
+  args: {
+    userId: v.id("users"),
+    choice: v.union(v.literal("like"), v.literal("pass"), v.literal("none")),
+  },
+  returns: v.union(v.id("rooms"), v.null()),
+  handler: async (ctx, { userId, choice }) => {
+    const me = await requireMember(ctx)
+    await limitTo(ctx, "choosePerson", me.userId)
+    if (userId === me.userId) fail("That's your own profile")
+    if ((await findVisible(ctx, me.userId, userId)) === null) fail("This person isn't available")
+
+    const existing = await findChoice(ctx, me.userId, userId)
+    if (choice === "none") {
+      if (existing !== null) await ctx.db.delete("choices", existing._id)
+    } else if (existing === null) {
+      await ctx.db.insert("choices", { fromId: me.userId, toId: userId, choice })
+    } else if (existing.choice !== choice) {
+      await ctx.db.patch("choices", existing._id, { choice })
+    }
+    if (!(await likeEachOther(ctx, me.userId, userId))) return null
+    return await openDirectRoom(ctx, me.userId, userId)
+  },
+})

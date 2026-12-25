@@ -1,155 +1,65 @@
 "use client"
 
-import React, { useState } from "react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { useSignUpWithEmailPassword } from "@convex-dev/auth/methods/email-password/react"
+import { api } from "@/convex/_generated/api"
+import { CheckEmail } from "@/components/auth/CheckEmail"
 import { SignUpLayout } from "@/components/onboarding/SignUpLayout"
 import { AccountStep } from "@/components/onboarding/steps/AccountStep"
-import { VerificationStep } from "@/components/onboarding/steps/VerificationStep"
-import { CountryStep } from "@/components/onboarding/steps/CountryStep"
-import { StateStep } from "@/components/onboarding/steps/StateStep"
+import { accountSchema, type AccountFormValues } from "@/lib/auth-schemas"
+import { authErrorMessage } from "@/lib/error-message"
+import { TOTAL_STEPS } from "@/lib/onboarding-steps"
 
-import { ProfileStep } from "@/components/onboarding/steps/ProfileStep"
-import { InterestsStep } from "@/components/onboarding/steps/InterestsStep"
-import { IdealMatchStep } from "@/components/onboarding/steps/IdealMatchStep"
-import { PhotosStep } from "@/components/onboarding/steps/PhotosStep"
-
-type FlowStep = "account" | "verification" | "country" | "state" | "profile" | "interests" | "ideal-match" | "photos" | "complete"
-
-export function SignUpContainer() {
-  const [step, setStep] = useState<FlowStep>("account")
-  const [formData, setFormData] = useState({
-    email: "",
-    country: "",
-    state: "",
-    profile: {},
-    interests: [] as string[],
-    idealMatch: "",
-    photos: [] as string[],
+/** Makes the account. The profile questions come after the email is confirmed. */
+export function SignUpContainer({ isReturning }: { isReturning: boolean }) {
+  const router = useRouter()
+  const { signUp } = useSignUpWithEmailPassword(api.auth)
+  const [sentTo, setSentTo] = useState<string | null>(null)
+  const form = useForm<AccountFormValues>({
+    resolver: zodResolver(accountSchema),
+    defaultValues: { email: "", password: "", confirmPassword: "" },
   })
 
-  // Start with 8 steps visible as per design (8/8 match)
-  const totalSteps = 8
-
-  const getStepNumber = () => {
-    switch (step) {
-      case "account": return 1
-      case "verification": return 2
-      case "country": return 3
-      case "state": return 4
-      case "profile": return 5
-      case "interests": return 6
-      case "ideal-match": return 7
-      case "photos": return 8
-      default: return 1
+  const sendLink = async () => {
+    const { password } = form.getValues()
+    const email = form.getValues("email").trim()
+    const result = await signUp({ email, password })
+    if (result.success) {
+      setSentTo(email)
+      return null
     }
-  }
-
-  const handleAccountNext = (data: any) => {
-    setFormData(prev => ({ ...prev, email: data.email }))
-    setStep("verification")
-  }
-
-  const handleVerification = (code: string) => {
-    // In a real app, verify code here
-    setStep("country")
-  }
-
-  const handleCountrySelect = (country: string) => {
-    setFormData(prev => ({ ...prev, country }))
-    setStep("state")
-  }
-
-  const handleStateSelect = (state: string) => {
-    setFormData(prev => ({ ...prev, state }))
-    setStep("profile")
-  }
-
-  const handleProfileNext = (data: any) => {
-    setFormData(prev => ({ ...prev, profile: data }))
-    setStep("interests")
-  }
-
-  const handleInterestsNext = (interests: string[]) => {
-    setFormData(prev => ({ ...prev, interests }))
-    setStep("ideal-match")
-  }
-
-  const handleMatchNext = (match: string) => {
-    setFormData(prev => ({ ...prev, idealMatch: match }))
-    setStep("photos")
-  }
-
-  const handlePhotosNext = (photos: string[]) => {
-    setFormData(prev => ({ ...prev, photos }))
-    console.log("Signup flow completed with data:", { ...formData, photos })
-    // Navigate to dashboard or completion page
-    router.push("/dashboard") 
-  }
-
-  const router = useRouter()
-
-  const handleBack = () => {
-    if (step === "account") router.push("/")
-    if (step === "verification") setStep("account")
-    if (step === "country") setStep("verification")
-    if (step === "state") setStep("country")
-    if (step === "profile") setStep("state")
-    if (step === "interests") setStep("profile")
-    if (step === "ideal-match") setStep("interests")
-    if (step === "photos") setStep("ideal-match")
+    const message = authErrorMessage(result.userError)
+    if (sentTo === null) {
+      const { error } = result.userError
+      if (error.startsWith("PASSWORD_")) form.setError("password", { message })
+      else if (error === "OTHER_ERROR" || error === "RATE_LIMITED") form.setError("root", { message })
+      else form.setError("email", { message })
+    }
+    return message
   }
 
   return (
     <SignUpLayout
-      currentStep={getStepNumber()}
-      totalSteps={totalSteps}
-      onBack={handleBack}
-      title={step === "profile" ? "Profile section" : undefined}
+      currentStep={sentTo === null ? 1 : 2}
+      totalSteps={TOTAL_STEPS}
+      onBack={() => (sentTo === null ? router.push("/") : setSentTo(null))}
     >
-      {step === "account" && (
-        <AccountStep
-          onNext={handleAccountNext}
-          onSignIn={() => router.push("/login")}
-        />
-      )}
-      {step === "verification" && (
-        <VerificationStep
-          email={formData.email}
-          onVerify={handleVerification}
-        />
-      )}
-      {step === "country" && (
-        <CountryStep
-          onSelect={handleCountrySelect}
-        />
-      )}
-      {step === "state" && (
-        <StateStep
-          onSelect={handleStateSelect}
-        />
-      )}
-      {step === "profile" && (
-        <ProfileStep
-          onNext={handleProfileNext}
-          initialEmail={formData.email}
-        />
-      )}
-      {step === "interests" && (
-        <InterestsStep
-          onNext={handleInterestsNext}
-          initialInterests={formData.interests}
-        />
-      )}
-      {step === "ideal-match" && (
-        <IdealMatchStep
-          onNext={handleMatchNext}
-          initialMatch={formData.idealMatch}
-        />
-      )}
-      {step === "photos" && (
-        <PhotosStep
-          onNext={handlePhotosNext}
-          initialPhotos={formData.photos}
+      {sentTo === null ? (
+        <AccountStep form={form} onNext={sendLink} isReturning={isReturning} />
+      ) : (
+        <CheckEmail
+          title="Confirm your email"
+          message={
+            <>
+              We sent a link to <span className="break-words text-white">{sentTo}</span>. Open it in
+              this browser within an hour to continue.
+            </>
+          }
+          email={sentTo}
+          onResend={sendLink}
         />
       )}
     </SignUpLayout>

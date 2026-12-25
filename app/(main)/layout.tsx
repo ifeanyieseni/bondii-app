@@ -1,22 +1,12 @@
-"use client"
+import { redirect } from "next/navigation"
+import { AccountClosed } from "@/components/account/AccountClosed"
+import { MainShell } from "@/components/dashboard/MainShell"
+import { getViewer } from "@/lib/viewer"
 
-import { BottomNav } from "@/components/dashboard/BottomNav"
-import { usePathname } from "next/navigation"
-
-export default function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
-  const pathname = usePathname()
-  const isChatDetail = pathname.startsWith('/chats/') && pathname !== '/chats'
-
-  return (
-    <div className="min-h-svh bg-black text-white relative">
-      <div className="flex-1">
-        {children}
-      </div>
-      {!isChatDetail && <BottomNav />}
-    </div>
-  )
+export default async function MainLayout({ children }: { children: React.ReactNode }) {
+  const viewer = await getViewer()
+  if (viewer === null) redirect("/login")
+  if (viewer.name === null) redirect("/welcome")
+  if (viewer.isClosed) return <AccountClosed />
+  return <MainShell>{children}</MainShell>
 }
