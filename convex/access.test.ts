@@ -1,6 +1,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server"
+import { register as registerResend } from "@convex-dev/resend/test"
 import { describe, expect, test, vi } from "vitest"
-import { api, internal } from "./_generated/api"
+import { api, components, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { missingAnswers } from "../lib/profile-rules"
 import {
@@ -135,6 +136,27 @@ describe("signing up", () => {
   test("one email, one account", async () => {
     await signUp("ada@example.com")
     await expect(startSignUp("ADA@example.com")).rejects.toThrow("EMAIL_TAKEN")
+  })
+
+  test("with real email on, the code goes to Resend and nothing is kept here", async () => {
+    registerResend(t) // Nothing is sent, because timers never run in tests.
+    vi.stubEnv("RESEND_API_KEY", "not-a-real-key")
+    vi.stubEnv("SENDER_EMAIL", "hello@example.com")
+    await startSignUp("ada@example.com")
+    expect(await t.run((ctx) => ctx.db.query("localEmails").collect())).toEqual([])
+
+    const emailId = await t.mutation(internal.emails.send, {
+      options: { apiKey: "not-a-real-key", testMode: false, initialBackoffMs: 1000, retryAttempts: 3 },
+      from: "Bondii <hello@example.com>",
+      to: ["bisi@example.com"],
+      subject: "Validate your email address",
+      text: "Open this link: https://example.com/validate-email?code=long-secret_1",
+    })
+    const sent = await t.run((ctx) => ctx.runQuery(components.resend.lib.get, { emailId: emailId as never }))
+    const row = await t.run((ctx) => ctx.db.query("signUpCodes").order("desc").first())
+    expect(row?.linkCode).toBe("long-secret_1")
+    expect(sent).toMatchObject({ to: ["bisi@example.com"], subject: `${row?.code} is your Bondii code` })
+    expect(sent?.text).not.toContain("long-secret_1")
   })
 
   test("kept emails can't be read, and none are kept, on a live site", async () => {
