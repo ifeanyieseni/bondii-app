@@ -8,5 +8,5 @@ export default async function WelcomePage() {
   const viewer = await getViewer()
   if (viewer === null) redirect("/login")
   if (viewer.name !== null) redirect("/dashboard")
-  return <ProfileContainer />
+  return <ProfileContainer userId={viewer.userId} />
 }

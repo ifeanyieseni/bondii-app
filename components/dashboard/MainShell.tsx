@@ -22,7 +22,7 @@ export function MainShell({ children }: { children: React.ReactNode }) {
       {hasNav && (
         <>
           <BottomNav />
-          <InstallPrompt isMember />
+          <InstallPrompt />
         </>
       )}
     </div>

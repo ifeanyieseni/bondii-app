@@ -76,7 +76,7 @@ export function PersonDetails({ id }: { id: string }) {
       {person.isMe && (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">
-            This is what other members see. Your surname, phone number and birthday stay private.
+            This is what other members see. Your surname and birthday stay private.
           </p>
           <Button asChild variant="outline" size="lg">
             <Link href="/profile">
@@ -120,7 +120,9 @@ export function PersonDetails({ id }: { id: string }) {
 
       <div className="flex flex-col gap-0.5">
         <h1 className="text-h2 break-words">{person.name}, {person.age}</h1>
-        <p className="text-sm break-words text-muted-foreground">{person.occupation}</p>
+        {person.occupation && (
+          <p className="text-sm break-words text-muted-foreground">{person.occupation}</p>
+        )}
         <p className="text-sm break-words text-muted-foreground">{person.area}</p>
       </div>
 
@@ -131,16 +133,18 @@ export function PersonDetails({ id }: { id: string }) {
         </section>
       )}
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold">Interests</h2>
-        <ul className="flex flex-wrap gap-2">
-          {person.interests.map((interest) => (
-            <li key={interest}>
-              <Badge variant="outline">{interest}</Badge>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {person.interests.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold">Interests</h2>
+          <ul className="flex flex-wrap gap-2">
+            {person.interests.map((interest) => (
+              <li key={interest}>
+                <Badge variant="outline">{interest}</Badge>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {!person.isMe && (
         <div className="sticky bottom-0 mt-auto flex flex-col gap-3 bg-black pt-4 pb-safe-4">

@@ -14,6 +14,7 @@ const limiter = new RateLimiter(components.rateLimiter, {
   saveDevice: { kind: "token bucket", rate: 30, period: HOUR },
   testDevice: { kind: "token bucket", rate: 10, period: HOUR },
   playGame: { kind: "token bucket", rate: 100, period: HOUR },
+  wrongCode: { kind: "token bucket", rate: 20, period: DAY },
 })
 
 const TOO_MANY = {
@@ -32,4 +33,18 @@ const TOO_MANY = {
 export async function limitTo(ctx: MutationCtx, name: keyof typeof TOO_MANY, userId: Id<"users">) {
   const { ok } = await limiter.limit(ctx, name, { key: userId })
   if (!ok) fail(TOO_MANY[name])
+}
+
+// Each code allows 5 guesses, but anyone can ask for more codes. This caps the wrong guesses
+// for one address across all of them, so a 6-digit code can't be found by trying.
+const codeKey = (email: string) => ({ key: email.trim().toLowerCase() })
+
+/** How long until an address may try codes again. 0 means now. */
+export async function waitForCodes(ctx: MutationCtx, email: string) {
+  const status = await limiter.check(ctx, "wrongCode", codeKey(email))
+  return status.ok ? 0 : status.retryAfter
+}
+
+export async function countWrongCode(ctx: MutationCtx, email: string) {
+  await limiter.limit(ctx, "wrongCode", codeKey(email))
 }

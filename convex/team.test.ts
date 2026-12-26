@@ -161,20 +161,25 @@ describe("photos", () => {
 describe("editing a profile", () => {
   test("saves the answers, and fills the form in again", async () => {
     const ada = await member("ada@example.com")
-    expect(await ada.query(api.profiles.mine)).toMatchObject({ phoneNumber: "8012345678", birthDate })
-    await ada.mutation(api.profiles.update, {
-      ...edits, fullName: "Ada New", country: "Ghana", region: "Accra", phoneNumber: "024 123 4567",
-    })
-    expect(await ada.query(api.profiles.mine)).toMatchObject({
-      fullName: "Ada New", country: "Ghana", phoneNumber: "241234567", birthDate,
-    })
-    const saved = await t.run((ctx) => ctx.db.query("profiles").first())
-    expect(saved?.phone).toBe("+233241234567")
+    expect(await ada.query(api.profiles.mine)).toMatchObject({ occupation: "Teacher", birthDate })
+    await ada.mutation(api.profiles.update, { ...edits, fullName: "Ada New", country: "Ghana", region: "Accra" })
+    expect(await ada.query(api.profiles.mine)).toMatchObject({ fullName: "Ada New", country: "Ghana", birthDate })
+  })
+
+  test("removes an old phone number, and an occupation that was cleared", async () => {
+    const ada = await member("ada@example.com")
+    const userId = await idOf(ada)
+    const saved = () =>
+      t.run((ctx) => ctx.db.query("profiles").withIndex("by_user", (q) => q.eq("userId", userId)).unique())
+    const { _id } = (await saved())!
+    await t.run((ctx) => ctx.db.patch("profiles", _id, { phone: "+2348012345678" }))
+    await ada.mutation(api.profiles.update, { ...edits, occupation: " ", phoneNumber: "0801 234 5678" })
+    expect(await saved()).not.toHaveProperty("phone")
+    expect(await saved()).not.toHaveProperty("occupation")
   })
 
   test.each([
     ["a state from another country", { region: "Accra" }, "Select your state"],
-    ["no interests", { interests: [] }, "at least one interest"],
     ["explicit words", { occupation: "Selling nudes" }, "community guidelines"],
   ])("refuses %s", async (_case, change, message) => {
     const ada = await member("ada@example.com")

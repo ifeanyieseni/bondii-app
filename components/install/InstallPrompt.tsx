@@ -6,19 +6,11 @@ import { useDismissed } from "@/lib/use-dismissed"
 
 const DAYS_BEFORE_ASKING_AGAIN = 14
 
-interface InstallPromptProps {
-  /**
-   * An iPhone keeps the installed app's login apart from Safari's, and an emailed link opens in
-   * Safari. Installing before signing up would break that link, so an iPhone is asked after it.
-   */
-  isMember?: boolean
-}
-
 /** Offers to install by itself, once the browser allows it. The Notifications page has it for later. */
-export function InstallPrompt({ isMember = false }: InstallPromptProps) {
+export function InstallPrompt() {
   const { canInstall, install, onIPhone } = useInstall()
   const [isDismissed, dismiss] = useDismissed("install", DAYS_BEFORE_ASKING_AGAIN)
-  const isOpen = canInstall && (install !== null || (onIPhone && isMember)) && !isDismissed
+  const isOpen = canInstall && (install !== null || onIPhone) && !isDismissed
 
   return <InstallDialog isOpen={isOpen} onClose={dismiss} />
 }

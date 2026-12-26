@@ -5,28 +5,26 @@ import { limitTo } from "./model/limits"
 import { allPhotoIds, claimPhoto, deletePhoto } from "./model/photos"
 import { ACCOUNT_CLOSED } from "../lib/account"
 import { isExplicit, isSuggestive } from "../lib/chat-rules"
-import { getDialCode } from "../lib/locations"
 import {
   MAX_PHOTOS,
   profileEditRules,
   profileRules,
-  toLocalNumber,
-  toPhoneNumber,
 } from "../lib/profile-rules"
 
 const editableAnswers = {
   fullName: v.string(),
   gender: v.string(),
-  phoneNumber: v.string(),
-  occupation: v.string(),
+  occupation: v.optional(v.string()),
   country: v.string(),
   region: v.string(),
   interests: v.array(v.string()),
   lookingFor: v.string(),
 }
+// Pages opened before the phone number was dropped still send one. It is not kept.
+const sentAnswers = { ...editableAnswers, phoneNumber: v.optional(v.string()) }
 
-function refuseExplicit(profile: { fullName: string; occupation: string; region: string }) {
-  const words = `${profile.fullName} ${profile.occupation} ${profile.region}`
+function refuseExplicit(profile: { fullName: string; occupation?: string; region: string }) {
+  const words = `${profile.fullName} ${profile.occupation ?? ""} ${profile.region}`
   if (isExplicit(words) || isSuggestive(words)) {
     fail("Your profile breaks our community guidelines. Change your name, work or region")
   }
@@ -45,16 +43,21 @@ export const createUploadUrl = mutation({
 })
 
 export const complete = mutation({
-  args: { ...editableAnswers, birthDate: v.string(), photoIds: v.array(v.id("_storage")) },
+  args: {
+    ...sentAnswers,
+    interests: v.optional(v.array(v.string())),
+    birthDate: v.string(),
+    photoIds: v.array(v.id("_storage")),
+  },
   returns: v.null(),
   handler: async (ctx, { photoIds, ...answers }) => {
     const userId = await requireUserId(ctx)
     // A double tap sends this twice. The first one already saved everything.
     if ((await findProfile(ctx, userId)) !== null) return null
 
-    const checked = profileRules.safeParse(answers)
+    const checked = profileRules.safeParse({ ...answers, interests: answers.interests ?? [] })
     if (!checked.success) fail(checked.error.issues[0].message)
-    const { phoneNumber, ...profile } = checked.data
+    const profile = checked.data
     refuseExplicit(profile)
 
     if (photoIds.length === 0) fail("Add at least one photo")
@@ -66,7 +69,6 @@ export const complete = mutation({
     await ctx.db.insert("profiles", {
       ...profile,
       userId,
-      phone: toPhoneNumber(getDialCode(profile.country), phoneNumber),
       photoIds: [],
       pendingPhotoIds: photoIds,
     })
@@ -91,7 +93,6 @@ export const mine = query({
       fullName: me.fullName,
       birthDate: me.birthDate,
       gender: me.gender,
-      phoneNumber: toLocalNumber(getDialCode(me.country), me.phone),
       occupation: me.occupation,
       country: me.country,
       region: me.region,
@@ -110,19 +111,18 @@ export const mine = query({
 })
 
 export const update = mutation({
-  args: editableAnswers,
+  args: sentAnswers,
   returns: v.null(),
   handler: async (ctx, answers) => {
     const me = await requireMember(ctx)
     await limitTo(ctx, "editProfile", me.userId)
     const checked = profileEditRules.safeParse(answers)
     if (!checked.success) fail(checked.error.issues[0].message)
-    const { phoneNumber, ...profile } = checked.data
+    const profile = checked.data
     refuseExplicit(profile)
-    await ctx.db.patch("profiles", me._id, {
-      ...profile,
-      phone: toPhoneNumber(getDialCode(profile.country), phoneNumber),
-    })
+    // Named here so that clearing it, and the old phone number, really removes them.
+    const { occupation } = profile
+    await ctx.db.patch("profiles", me._id, { ...profile, occupation, phone: undefined })
     return null
   },
 })

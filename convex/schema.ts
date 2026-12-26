@@ -13,17 +13,29 @@ export default defineSchema({
   // password live inside the Convex Auth components, never here.
   users: defineTable({}),
 
+  // Codes emailed to people who are joining. Each one is deleted when it is used or expires.
+  signUpCodes: defineTable({
+    email: v.string(),
+    code: v.string(),
+    linkCode: v.string(), // The long secret the auth library wants back
+    browserHash: v.optional(v.string()), // Only the browser that asked can use the code
+    wrongGuesses: v.number(),
+    expiresAt: v.number(),
+  })
+    .index("by_email", ["email"])
+    .index("by_browser", ["browserHash"]),
+
   // Private to its owner. Other members only ever get what a query picks out.
   profiles: defineTable({
     userId: v.id("users"),
     fullName: v.string(),
     birthDate: v.string(), // YYYY-MM-DD
     gender: v.string(),
-    phone: v.string(), // With the country code, digits only after the +
-    occupation: v.string(),
+    phone: v.optional(v.string()), // No longer asked for. Only on old profiles, until their next edit
+    occupation: v.optional(v.string()),
     country: v.string(),
     region: v.string(),
-    interests: v.array(v.string()),
+    interests: v.array(v.string()), // Empty until they choose some
     lookingFor: v.string(),
     photoIds: v.array(v.id("_storage")), // Approved, so anyone may see them. The first is the main one
     pendingPhotoIds: v.optional(v.array(v.id("_storage"))), // Only for the owner and the team

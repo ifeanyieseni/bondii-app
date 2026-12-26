@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
-import { COUNTRIES, getDialCode, STATES_BY_COUNTRY } from "@/lib/locations"
+import { COUNTRIES, STATES_BY_COUNTRY } from "@/lib/locations"
 import {
   GENDERS,
   LOOKING_FOR,
@@ -81,8 +81,7 @@ function ProfileForm({ profile }: { profile: MyProfile }) {
     defaultValues: {
       fullName: profile.fullName,
       gender: profile.gender as ProfileEditInput["gender"],
-      phoneNumber: profile.phoneNumber,
-      occupation: profile.occupation,
+      occupation: profile.occupation ?? "",
       country: profile.country,
       region: profile.region,
       interests: profile.interests,
@@ -131,7 +130,7 @@ function ProfileForm({ profile }: { profile: MyProfile }) {
         control={control}
         name="country"
         label="Country"
-        options={COUNTRIES.map(({ name }) => ({ id: name, label: name }))}
+        options={COUNTRIES.map((name) => ({ id: name, label: name }))}
         onChanged={() => setValue("region", "")}
       />
 
@@ -155,22 +154,6 @@ function ProfileForm({ profile }: { profile: MyProfile }) {
           <FieldError errors={[errors.region]} />
         </Field>
       )}
-
-      <Field data-invalid={!!errors.phoneNumber}>
-        <FieldLabel htmlFor="phoneNumber">Phone number</FieldLabel>
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground tabular-nums">{getDialCode(country)}</span>
-          <Input
-            {...register("phoneNumber")}
-            id="phoneNumber"
-            type="tel"
-            autoComplete="tel-national"
-            aria-invalid={!!errors.phoneNumber}
-          />
-        </div>
-        <FieldDescription>Never shown to other members.</FieldDescription>
-        <FieldError errors={[errors.phoneNumber]} />
-      </Field>
 
       <SelectField control={control} name="lookingFor" label="Looking for" options={LOOKING_FOR} />
 

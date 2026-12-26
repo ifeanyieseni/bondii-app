@@ -14,7 +14,7 @@ pnpm dev
 This starts the website on http://localhost:3250 and its Convex backend together. If Convex asks
 about an account the first time, choose to run without one. Everything then stays on your computer.
 
-To work without sending real emails, turn on local testing once. The link from each email is then
+To work without sending real emails, turn on local testing once. The code or link from each email is then
 shown on the page instead. Never turn this on for the live app.
 
 ```bash
@@ -55,7 +55,7 @@ pnpm exec convex env set SENDER_EMAIL
 pnpm exec convex env set RESEND_API_KEY
 ```
 
-Real emails go out as soon as both are set, and links stop showing on the page.
+Real emails go out as soon as both are set, and codes and links stop showing on the page.
 
 ## Turn on notifications
 

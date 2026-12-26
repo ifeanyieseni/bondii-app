@@ -25,6 +25,20 @@ type AuthError =
         | "INCORRECT_CODE"
     }
 
+/** The same problems in words for a typed code rather than a link. */
+export function codeErrorMessage(problem: AuthError): string {
+  switch (problem.error) {
+    case "INCORRECT_CODE":
+      return "That code isn't right. Check the newest email from us"
+    case "INVALID_CHALLENGE":
+      return "That code no longer works. Send a new one"
+    case "MISSING_SECRET":
+      return "This browser didn't ask for a code. Go back and sign up here"
+    default:
+      return authErrorMessage(problem)
+  }
+}
+
 export function authErrorMessage(problem: AuthError): string {
   switch (problem.error) {
     case "INVALID_EMAIL":

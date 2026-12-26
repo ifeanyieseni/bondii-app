@@ -20,7 +20,6 @@ export const answers = {
   fullName: "  Test Member ",
   birthDate: "1998-05-20",
   gender: "female",
-  phoneNumber: "0801 234 5678",
   occupation: "Teacher",
   country: "Nigeria",
   region: "Lagos",
@@ -58,19 +57,18 @@ afterEach(() => {
 })
 
 export async function codeFor(email: string) {
-  const link = await t.query(api.localEmails.latestLink, { to: email })
-  return new URL(link!).searchParams.get("code")!
+  return (await t.query(api.localEmails.latest, { to: email }))!
 }
 
 export async function startSignUp(email: string) {
-  const result = await visitor().mutation(api.auth.signUpWithEmailPassword, { email, password: PASSWORD })
+  const result = await visitor().mutation(api.signUp.signUpWithEmailPassword, { email, password: PASSWORD })
   if (!result.success) throw new Error(result.userError.error)
   return result.browserSecret
 }
 
 export async function signUp(email: string) {
   const browserSecret = await startSignUp(email)
-  const done = await visitor().mutation(api.auth.completeSignUpWithEmailPassword, {
+  const done = await visitor().mutation(api.signUp.completeSignUpWithEmailPassword, {
     emailCode: await codeFor(email),
     browserSecret,
   })

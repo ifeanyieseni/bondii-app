@@ -6,29 +6,33 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useSignUpWithEmailPassword } from "@convex-dev/auth/methods/email-password/react"
 import { api } from "@/convex/_generated/api"
-import { CheckEmail } from "@/components/auth/CheckEmail"
 import { SignUpLayout } from "@/components/onboarding/SignUpLayout"
 import { AccountStep } from "@/components/onboarding/steps/AccountStep"
+import { CodeStep } from "@/components/onboarding/steps/CodeStep"
 import { accountSchema, type AccountFormValues } from "@/lib/auth-schemas"
 import { authErrorMessage } from "@/lib/error-message"
 import { TOTAL_STEPS } from "@/lib/onboarding-steps"
+import { usePendingSignUp } from "@/lib/pending-sign-up"
 
 /** Makes the account. The profile questions come after the email is confirmed. */
 export function SignUpContainer({ isReturning }: { isReturning: boolean }) {
   const router = useRouter()
-  const { signUp } = useSignUpWithEmailPassword(api.auth)
-  const [sentTo, setSentTo] = useState<string | null>(null)
+  const { signUp } = useSignUpWithEmailPassword(api.signUp)
+  const [pendingEmail, setPendingEmail] = usePendingSignUp()
+  // Keeps the code screen up while the right code opens the next page.
+  const [confirmedEmail, setConfirmedEmail] = useState<string | null>(null)
+  const sentTo = pendingEmail ?? confirmedEmail
   const form = useForm<AccountFormValues>({
     resolver: zodResolver(accountSchema),
     defaultValues: { email: "", password: "", confirmPassword: "" },
   })
 
-  const sendLink = async () => {
+  const sendCode = async () => {
     const { password } = form.getValues()
     const email = form.getValues("email").trim()
     const result = await signUp({ email, password })
     if (result.success) {
-      setSentTo(email)
+      setPendingEmail(email)
       return null
     }
     const message = authErrorMessage(result.userError)
@@ -41,25 +45,35 @@ export function SignUpContainer({ isReturning }: { isReturning: boolean }) {
     return message
   }
 
+  const backToAccount = () => {
+    if (sentTo !== null) form.setValue("email", sentTo)
+    setPendingEmail(null)
+  }
+
+  const resendCode = async () => {
+    if (form.getValues("password")) return await sendCode()
+    // The page was reloaded, and a password is never kept on the device.
+    backToAccount()
+    form.setError("password", { message: "Enter your password again and we'll send a new code" })
+    return null
+  }
+
   return (
     <SignUpLayout
       currentStep={sentTo === null ? 1 : 2}
       totalSteps={TOTAL_STEPS}
-      onBack={() => (sentTo === null ? router.push("/") : setSentTo(null))}
+      onBack={() => (sentTo === null ? router.push("/") : backToAccount())}
     >
       {sentTo === null ? (
-        <AccountStep form={form} onNext={sendLink} isReturning={isReturning} />
+        <AccountStep form={form} onNext={sendCode} isReturning={isReturning} />
       ) : (
-        <CheckEmail
-          title="Confirm your email"
-          message={
-            <>
-              We sent a link to <span className="break-words text-white">{sentTo}</span>. Open it in
-              this browser within an hour to continue.
-            </>
-          }
+        <CodeStep
           email={sentTo}
-          onResend={sendLink}
+          onResend={resendCode}
+          onConfirmed={() => {
+            setConfirmedEmail(sentTo)
+            setPendingEmail(null)
+          }}
         />
       )}
     </SignUpLayout>

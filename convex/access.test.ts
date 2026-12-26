@@ -2,8 +2,9 @@ import { getAuthUserId } from "@convex-dev/auth/server"
 import { describe, expect, test, vi } from "vitest"
 import { api, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
+import { missingAnswers } from "../lib/profile-rules"
 import {
-  addPhoto, answers, codeFor, FIRST_PAGE, member, PASSWORD, signUp, startSignUp, t, visitor,
+  addPhoto, answers, codeFor, FIRST_PAGE, idOf, member, PASSWORD, signUp, startSignUp, t, visitor,
 } from "../tests/app"
 
 const outing = {
@@ -20,48 +21,100 @@ const outing = {
 
 
 describe("signing up", () => {
-  test("needs the emailed link, in the browser that asked for it", async () => {
+  const confirm = (browserSecret: string, emailCode: string) =>
+    visitor().mutation(api.signUp.completeSignUpWithEmailPassword, { browserSecret, emailCode })
+  const WRONG = { status: "error", userError: { error: "INCORRECT_CODE" } }
+  const OVER = { status: "error", userError: { error: "INVALID_CHALLENGE" } }
+  const notTheCode = (code: string) => (code === "000000" ? "000001" : "000000")
+
+  test("needs the emailed code, in the browser that asked for it", async () => {
     const email = "ada@example.com"
     const browserSecret = await startSignUp(email)
+    const code = await codeFor(email)
+    expect(code).toMatch(/^\d{6}$/)
 
     const early = await visitor().mutation(api.auth.signInWithEmailPassword, { email, password: PASSWORD })
     expect(early.status).toBe("error")
-
-    const otherBrowser = await visitor().mutation(api.auth.completeSignUpWithEmailPassword, {
-      emailCode: await codeFor(email),
-      browserSecret: "someone-else",
-    })
-    expect(otherBrowser.status).toBe("error")
-
-    const wrongCode = await visitor().mutation(api.auth.completeSignUpWithEmailPassword, {
-      emailCode: "1234",
-      browserSecret,
-    })
-    expect(wrongCode.status).toBe("error")
+    expect(await confirm("someone-else", code)).toEqual(OVER)
+    expect(await confirm(browserSecret, notTheCode(code))).toEqual(WRONG)
+    expect((await confirm(browserSecret, code)).status).toBe("complete")
   })
 
-  test("asking again sends a new link, and only the new one works", async () => {
+  test("the email holds the code, and never the long secret behind it", async () => {
+    await startSignUp("ada@example.com")
+    const [email] = await t.run((ctx) => ctx.db.query("localEmails").collect())
+    const [row] = await t.run((ctx) => ctx.db.query("signUpCodes").collect())
+    expect(email.subject).toBe(`${row.code} is your Bondii code`)
+    expect(email.text).toContain(row.code)
+    expect(email.text).not.toContain(row.linkCode)
+    expect(email.text).not.toContain("http")
+  })
+
+  test("asking again sends a new code, and only the new one works", async () => {
     const email = "ada@example.com"
-    const first = { browserSecret: await startSignUp(email), emailCode: await codeFor(email) }
-    const second = { browserSecret: await startSignUp(email), emailCode: await codeFor(email) }
-    expect(second.emailCode).not.toBe(first.emailCode)
-    const done = await visitor().mutation(api.auth.completeSignUpWithEmailPassword, second)
-    expect(done.status).toBe("complete")
-    const old = await visitor().mutation(api.auth.completeSignUpWithEmailPassword, first)
-    expect(old.status).toBe("error")
+    const first = await startSignUp(email)
+    const oldCode = await codeFor(email)
+    const second = await startSignUp(email)
+    const newCode = await codeFor(email)
+    if (oldCode !== newCode) expect(await confirm(second, oldCode)).toEqual(WRONG)
+    expect((await confirm(second, newCode)).status).toBe("complete")
+    expect((await confirm(first, oldCode)).status).toBe("error")
   })
 
-  test("a link works once, then the password signs in", async () => {
+  test("a code works once, then the password signs in", async () => {
     const email = "ada@example.com"
     const browserSecret = await startSignUp(email)
-    const link = { emailCode: await codeFor(email), browserSecret }
-    expect((await visitor().mutation(api.auth.completeSignUpWithEmailPassword, link)).status).toBe("complete")
-    expect((await visitor().mutation(api.auth.completeSignUpWithEmailPassword, link)).status).toBe("error")
+    const code = await codeFor(email)
+    expect((await confirm(browserSecret, code)).status).toBe("complete")
+    expect(await confirm(browserSecret, code)).toEqual(OVER)
+    expect(await t.run((ctx) => ctx.db.query("signUpCodes").collect())).toEqual([])
 
     const wrong = await visitor().mutation(api.auth.signInWithEmailPassword, { email, password: "not-it-at-all" })
     expect(wrong.status).toBe("error")
     const right = await visitor().mutation(api.auth.signInWithEmailPassword, { email, password: PASSWORD })
     expect(right.status).toBe("complete")
+  })
+
+  test("five wrong guesses end a code, even for the right one after", async () => {
+    const email = "ada@example.com"
+    const browserSecret = await startSignUp(email)
+    const code = await codeFor(email)
+    for (let i = 0; i < 4; i++) expect(await confirm(browserSecret, notTheCode(code))).toEqual(WRONG)
+    expect(await confirm(browserSecret, notTheCode(code))).toEqual(OVER)
+    expect(await confirm(browserSecret, code)).toEqual(OVER)
+  })
+
+  test("a stranger can't use up someone's guesses", async () => {
+    const email = "ada@example.com"
+    const browserSecret = await startSignUp(email)
+    const code = await codeFor(email)
+    for (let i = 0; i < 30; i++) await confirm("a-stranger", notTheCode(code))
+    expect((await confirm(browserSecret, code)).status).toBe("complete")
+  })
+
+  test("20 wrong guesses in a day stop one address, however many codes were sent", async () => {
+    const email = "ada@example.com"
+    for (let round = 0; round < 4; round++) {
+      const browserSecret = await startSignUp(email)
+      const code = await codeFor(email)
+      for (let i = 0; i < 5; i++) await confirm(browserSecret, notTheCode(code))
+    }
+    vi.setSystemTime(Date.now() + 61 * 60 * 1000) // Past the library's own limit on emails
+    await expect(startSignUp("ADA@example.com")).rejects.toThrow("RATE_LIMITED")
+    await startSignUp("bisi@example.com")
+    vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000)
+    await signUp(email)
+  })
+
+  test("a code stops after 15 minutes, and is removed", async () => {
+    const email = "ada@example.com"
+    const browserSecret = await startSignUp(email)
+    const code = await codeFor(email)
+    vi.setSystemTime(Date.now() + 15 * 60 * 1000)
+    expect(await confirm(browserSecret, code)).toEqual(OVER)
+    const [row] = await t.run((ctx) => ctx.db.query("signUpCodes").collect())
+    await t.mutation(internal.signUp.forget, { id: row._id })
+    expect(await t.run((ctx) => ctx.db.query("signUpCodes").collect())).toEqual([])
   })
 
   test("a reset link changes the password", async () => {
@@ -70,7 +123,7 @@ describe("signing up", () => {
     const started = await visitor().mutation(api.auth.startPasswordRecovery, { email })
     if (!started.success) throw new Error(started.userError.error)
     const done = await visitor().mutation(api.auth.completePasswordRecovery, {
-      emailCode: await codeFor(email),
+      emailCode: new URL(await codeFor(email)).searchParams.get("code")!,
       browserSecret: started.browserSecret,
       newPassword: "another-one-for-tests-5530",
     })
@@ -87,7 +140,7 @@ describe("signing up", () => {
   test("kept emails can't be read, and none are kept, on a live site", async () => {
     await startSignUp("ada@example.com")
     vi.stubEnv("LOCAL_DEV", "")
-    expect(await t.query(api.localEmails.latestLink, { to: "ada@example.com" })).toBeNull()
+    expect(await t.query(api.localEmails.latest, { to: "ada@example.com" })).toBeNull()
     await expect(startSignUp("bisi@example.com")).rejects.toThrow("Email is not set up")
   })
 })
@@ -164,7 +217,6 @@ describe("profiles", () => {
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({
       fullName: "Test Member",
-      phone: "+2348012345678",
       interests: ["Cooking", "Chess"],
     })
     expect(Object.keys((await ada.query(api.users.me))!).sort()).toEqual(["isClosed", "isTeam", "name", "photoUrl", "userId"])
@@ -176,8 +228,6 @@ describe("profiles", () => {
     ["an unknown country", { country: "Atlantis" }, "Select your country"],
     ["a state that isn't in Nigeria", { region: "Texas" }, "Select your state"],
     ["an interest that isn't offered", { interests: ["<script>"] }, "Select from the interests"],
-    ["no interests", { interests: [] }, "at least one interest"],
-    ["a bad phone number", { phoneNumber: "12ab" }, "valid phone number"],
     ["a very long name", { fullName: "a".repeat(81) }, "80 characters"],
     ["an unknown gender", { gender: "x" }, "select a gender"],
   ])("refuse %s", async (_case, change, message) => {
@@ -187,6 +237,24 @@ describe("profiles", () => {
       ada.mutation(api.profiles.complete, { ...answers, ...change, photoIds })
     ).rejects.toThrow(message)
     expect(await t.run((ctx) => ctx.db.query("profiles").collect())).toHaveLength(0)
+  })
+
+  test("need only what sign-up asks, and never keep a phone number", async () => {
+    const ada = await signUp("ada@example.com")
+    const { fullName, birthDate, gender, country, region, lookingFor } = answers
+    await ada.mutation(api.profiles.complete, {
+      fullName, birthDate, gender, country, region, lookingFor,
+      phoneNumber: "0801 234 5678", // Still sent by pages opened before it was dropped
+      photoIds: [await addPhoto()],
+    })
+    const row = await t.run((ctx) => ctx.db.query("profiles").first())
+    expect(row).toMatchObject({ interests: [], fullName: "Test Member" })
+    expect(row).not.toHaveProperty("phone")
+    expect(row).not.toHaveProperty("occupation")
+    const mine = await ada.query(api.profiles.mine)
+    expect(missingAnswers(mine)).toEqual(["your interests", "what you do", "another photo"])
+    const seen = await ada.query(api.people.get, { id: await idOf(ada) })
+    expect(seen).toMatchObject({ occupation: null, interests: [] })
   })
 
   test("accept someone on their 18th birthday", async () => {

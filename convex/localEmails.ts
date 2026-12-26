@@ -26,8 +26,8 @@ export const keep = internalMutation({
   },
 })
 
-/** The newest link sent to an address. Always null outside local development. */
-export const latestLink = query({
+/** The code or link in the newest email to an address. Always null outside local development. */
+export const latest = query({
   args: { to: v.string() },
   returns: v.union(v.null(), v.string()),
   handler: async (ctx, args) => {
@@ -37,6 +37,6 @@ export const latestLink = query({
       .withIndex("by_to", (q) => q.eq("to", args.to.trim().toLowerCase()))
       .order("desc")
       .first()
-    return email?.text.match(/https?:\/\/\S+/)?.[0] ?? null
+    return email?.text.match(/https?:\/\/\S+|\b\d{6}\b/)?.[0] ?? null
   },
 })

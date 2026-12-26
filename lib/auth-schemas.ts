@@ -1,17 +1,4 @@
-import { subYears } from "date-fns"
 import * as z from "zod"
-import {
-  fullNameRule,
-  genderRule,
-  MINIMUM_AGE,
-  occupationRule,
-  phoneNumberRule,
-} from "./profile-rules"
-
-/** The most recent birth date that still makes someone old enough to join. */
-export function latestAllowedBirthDate() {
-  return subYears(new Date(), MINIMUM_AGE)
-}
 
 const email = z.string().trim().email("Enter a valid email address")
 
@@ -36,23 +23,7 @@ export const forgotPasswordSchema = z.object({ email })
 
 export const newPasswordSchema = z.object(newPassword).refine(passwordsMatch, passwordsMatchError)
 
-export const profileSchema = z.object({
-  photo: z.string().optional(),
-  fullName: fullNameRule,
-  dob: z
-    .date({ message: "Date of birth is required" })
-    .refine((date) => date <= latestAllowedBirthDate(), {
-      message: `You must be at least ${MINIMUM_AGE} to join`,
-    }),
-  // Starts empty in the form, which the rule turns into its own message.
-  gender: z.string().pipe(genderRule),
-  phoneNumber: phoneNumberRule,
-  occupation: occupationRule,
-})
-
 export type LoginFormValues = z.infer<typeof loginSchema>
 export type AccountFormValues = z.infer<typeof accountSchema>
 export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>
 export type NewPasswordFormValues = z.infer<typeof newPasswordSchema>
-export type ProfileFormInput = z.input<typeof profileSchema>
-export type ProfileFormValues = z.output<typeof profileSchema>

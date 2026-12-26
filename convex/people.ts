@@ -42,7 +42,7 @@ export const list = query({
 })
 
 const personDetails = personCard.extend({
-  occupation: v.string(),
+  occupation: v.union(v.string(), v.null()),
   lookingFor: v.string(),
   photoUrls: v.array(v.string()),
   isMe: v.boolean(),
@@ -66,7 +66,7 @@ export const get = query({
     const photos = await Promise.all(profile.photoIds.map((photoId) => ctx.storage.getUrl(photoId)))
     return {
       ...(await toCard(ctx, profile)),
-      occupation: profile.occupation,
+      occupation: profile.occupation ?? null,
       lookingFor: profile.lookingFor,
       photoUrls: photos.filter((url) => url !== null),
       isMe: userId === me.userId,

@@ -7,7 +7,7 @@ import { api } from "@/convex/_generated/api"
 import { AuthMessage } from "@/components/auth/AuthMessage"
 import { authErrorMessage } from "@/lib/error-message"
 
-/** Confirms the address as soon as the emailed link opens, which also signs in. */
+/** For links sent before sign-up used codes. Opening one confirms the address and signs in. */
 export function ValidateEmail({ emailCode }: { emailCode: string }) {
   const router = useRouter()
   const state = useCompleteSignUpWithEmailPassword(api.auth, { emailCode })

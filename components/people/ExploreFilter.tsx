@@ -87,7 +87,7 @@ export function ExploreFilter({ filters, onChange }: ExploreFilterProps) {
           <PlaceSelect
             label="Country"
             anyLabel="Anywhere"
-            options={COUNTRIES.map(({ name }) => name)}
+            options={COUNTRIES}
             value={draft.country}
             onChange={(country) => setDraft({ ...draft, country, region: "" })}
           />

@@ -1,9 +1,8 @@
 "use client"
 
 import { useState, type ReactNode } from "react"
-import { useQuery } from "convex/react"
 import { MailCheck } from "lucide-react"
-import { api } from "@/convex/_generated/api"
+import { LocalEmail } from "@/components/auth/LocalEmail"
 import { Button } from "@/components/ui/button"
 import { StepHeading } from "@/components/onboarding/StepHeading"
 import { revealClassName } from "@/lib/motion"
@@ -38,21 +37,7 @@ export function CheckEmail({ title, message, email, onResend }: CheckEmailProps)
       <div role="status">
         {status && <p className={cn("text-sm text-white/80", revealClassName)}>{status}</p>}
       </div>
-      <LocalEmailLink email={email} />
+      <LocalEmail email={email} />
     </div>
-  )
-}
-
-/** On a developer's machine no email is sent, so the link is shown here instead. */
-function LocalEmailLink({ email }: { email: string }) {
-  const link = useQuery(api.localEmails.latestLink, { to: email })
-  if (!link) return null
-  return (
-    <p className="border-t border-white/10 pt-6 text-xs text-white/60">
-      Testing on this computer: no email was sent.{" "}
-      <a href={link} className="text-brand-gold underline underline-offset-2">
-        Open the link from the email
-      </a>
-    </p>
   )
 }

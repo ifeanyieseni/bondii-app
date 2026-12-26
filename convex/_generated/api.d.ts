@@ -13,6 +13,7 @@ import type * as auth from "../auth.js";
 import type * as chats from "../chats.js";
 import type * as communities from "../communities.js";
 import type * as crons from "../crons.js";
+import type * as emails from "../emails.js";
 import type * as game from "../game.js";
 import type * as localEmails from "../localEmails.js";
 import type * as model_access from "../model/access.js";
@@ -26,6 +27,7 @@ import type * as model_notify from "../model/notify.js";
 import type * as model_people from "../model/people.js";
 import type * as model_photos from "../model/photos.js";
 import type * as model_rooms from "../model/rooms.js";
+import type * as model_signUpCodes from "../model/signUpCodes.js";
 import type * as notifications from "../notifications.js";
 import type * as outings from "../outings.js";
 import type * as people from "../people.js";
@@ -33,6 +35,7 @@ import type * as profiles from "../profiles.js";
 import type * as push from "../push.js";
 import type * as safety from "../safety.js";
 import type * as seed from "../seed.js";
+import type * as signUp from "../signUp.js";
 import type * as team from "../team.js";
 import type * as users from "../users.js";
 
@@ -48,6 +51,7 @@ declare const fullApi: ApiFromModules<{
   chats: typeof chats;
   communities: typeof communities;
   crons: typeof crons;
+  emails: typeof emails;
   game: typeof game;
   localEmails: typeof localEmails;
   "model/access": typeof model_access;
@@ -61,6 +65,7 @@ declare const fullApi: ApiFromModules<{
   "model/people": typeof model_people;
   "model/photos": typeof model_photos;
   "model/rooms": typeof model_rooms;
+  "model/signUpCodes": typeof model_signUpCodes;
   notifications: typeof notifications;
   outings: typeof outings;
   people: typeof people;
@@ -68,6 +73,7 @@ declare const fullApi: ApiFromModules<{
   push: typeof push;
   safety: typeof safety;
   seed: typeof seed;
+  signUp: typeof signUp;
   team: typeof team;
   users: typeof users;
 }>;

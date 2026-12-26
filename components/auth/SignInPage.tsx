@@ -43,7 +43,7 @@ export default function SignInPage({ isReturning }: { isReturning: boolean }) {
     const message =
       userError.error === "RATE_LIMITED" || userError.error === "OTHER_ERROR"
         ? authErrorMessage(userError)
-        : "That email and password don't match. If you just joined, open the link we emailed you first"
+        : "That email and password don't match. If you never typed the code we emailed you, sign up again"
     setError("root", { message })
   }
 

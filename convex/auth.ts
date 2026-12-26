@@ -8,17 +8,14 @@ const SITE_URL = env.SITE_URL ?? "http://localhost:3250"
 // A pasted key can carry a line break, which stops every email from sending.
 const RESEND_API_KEY = env.RESEND_API_KEY?.trim()
 
-// Real email once Resend is set up, otherwise kept on this machine.
 // The cast is needed because the type names the Resend component.
-type SendEmail = typeof components.resend.lib.sendEmail
-const sendEmail: SendEmail =
-  RESEND_API_KEY && env.SENDER_EMAIL
-    ? components.resend.lib.sendEmail
-    : (internal.localEmails.keep as unknown as SendEmail)
+const sendEmail = internal.emails.send as unknown as typeof components.resend.lib.sendEmail
 
 const auth = setupConvexAuth({ component: components.auth })
 export const { signOut, refreshSession, isAuthenticated } = auth
 
+// The website joins people through signUp.ts, which puts a 6-digit code in front of
+// the first two.
 export const {
   signUpWithEmailPassword,
   completeSignUpWithEmailPassword,

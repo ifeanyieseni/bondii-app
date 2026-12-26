@@ -8,7 +8,8 @@ export const auth = setupConvexAuthServer({
   // Only functions that start a session belong here. Anything else is refused.
   signIn: [
     api.auth.signInWithEmailPassword,
-    api.auth.completeSignUpWithEmailPassword,
+    api.signUp.completeSignUpWithEmailPassword,
+    api.auth.completeSignUpWithEmailPassword, // Links sent before there were codes
     api.auth.completePasswordRecovery,
     api.auth.completeSignInWithGoogle,
   ],
