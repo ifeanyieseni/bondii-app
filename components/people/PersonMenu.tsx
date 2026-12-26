@@ -25,7 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { FieldError } from "@/components/ui/field"
-import { errorMessage } from "@/lib/error-message"
+import { useBusy } from "@/lib/use-busy"
 
 interface PersonMenuProps {
   person: { userId: Id<"users">; name: string }
@@ -39,21 +39,12 @@ export function PersonMenu({ person, messageId, isInCommunity = false }: PersonM
   const router = useRouter()
   const block = useMutation(api.safety.block)
   const [open, setOpen] = useState<"report" | "block" | null>(null)
-  const [isBlocking, setIsBlocking] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { run, isBusy: isBlocking, error } = useBusy()
 
   const handleBlock = async () => {
-    setIsBlocking(true)
-    setError(null)
-    try {
-      await block({ userId: person.userId })
-      setOpen(null)
-      if (!isInCommunity) router.replace("/blocked")
-    } catch (problem) {
-      setError(errorMessage(problem))
-    } finally {
-      setIsBlocking(false)
-    }
+    if (!(await run(() => block({ userId: person.userId })))) return
+    setOpen(null)
+    if (!isInCommunity) router.replace("/blocked")
   }
 
   return (

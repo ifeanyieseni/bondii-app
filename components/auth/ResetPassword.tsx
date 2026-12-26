@@ -64,7 +64,7 @@ export function ResetPassword({ emailCode }: { emailCode: string }) {
           confirmPassword={register("confirmPassword")}
           errors={errors}
         />
-        <Button type="submit" disabled={isSubmitting} variant="brand" size="xl" className="mt-2">
+        <Button type="submit" disabled={isSubmitting} variant="brand" size="xl" className="mt-2 w-full">
           {isSubmitting ? "Saving…" : "Save and log in"}
         </Button>
       </form>

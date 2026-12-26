@@ -195,7 +195,7 @@ function ProfileForm({ profile }: { profile: MyProfile }) {
       <div className="flex flex-col gap-3">
         {error && <FieldError>{error}</FieldError>}
         {isSaved && <p role="status" className="text-center text-sm">Your profile is saved</p>}
-        <Button type="submit" variant="brand" size="xl" disabled={isBusy}>
+        <Button type="submit" variant="brand" size="xl" className="w-full" disabled={isBusy}>
           {isBusy ? "Saving…" : "Save changes"}
         </Button>
       </div>

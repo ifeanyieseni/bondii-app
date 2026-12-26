@@ -23,6 +23,7 @@ export default convexAuthNextjsProxy(async (request, { isAuthenticated }) => {
 })
 
 export const config = {
-  // Skips the /auth handlers, which set their own cookies, and picture files.
-  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|.*\\.(?:png|jpg|svg|ico|webp)$).*)"],
+  // Skips the /auth handlers, which set their own cookies, picture files, and what a phone needs
+  // to install the app.
+  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|manifest\\.webmanifest$|sw\\.js$|offline\\.html$|.*\\.(?:png|jpg|svg|ico|webp)$).*)"],
 }

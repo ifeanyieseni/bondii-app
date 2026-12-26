@@ -130,6 +130,18 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/* The usual spacing, or more where the phone has a home bar. */
+@utility pb-safe-* {
+  padding-bottom: max(--spacing(--value(integer)), env(safe-area-inset-bottom));
+}
+@utility bottom-safe-* {
+  bottom: max(--spacing(--value(integer)), env(safe-area-inset-bottom));
+}
+/* And where it has a notch. */
+@utility pt-safe-* {
+  padding-top: max(--spacing(--value(integer)), env(safe-area-inset-top));
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

@@ -7,7 +7,7 @@ import { api } from "@/convex/_generated/api"
 import { useChoose } from "@/components/people/ChoiceProvider"
 import { PersonMenu } from "@/components/people/PersonMenu"
 import { PersonPhoto } from "@/components/people/PersonPhoto"
-import { BackButton } from "@/components/ui/back-button"
+import { BackButton } from "@/components/navigation/BackButton"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carousel"
@@ -67,7 +67,7 @@ export function PersonDetails({ id }: { id: string }) {
   }
 
   return (
-    <main className={cn("flex min-h-svh flex-col gap-6 px-6 pt-4 text-foreground", revealClassName)}>
+    <main className={cn("flex min-h-svh flex-col gap-6 px-6 pt-safe-4 text-foreground", revealClassName)}>
       <div className="flex items-center justify-between gap-4">
         <BackButton fallbackHref="/explore" />
         {!person.isMe && <PersonMenu person={person} />}
@@ -143,12 +143,12 @@ export function PersonDetails({ id }: { id: string }) {
       </section>
 
       {!person.isMe && (
-        <div className="sticky bottom-0 mt-auto flex flex-col gap-3 bg-black py-4">
+        <div className="sticky bottom-0 mt-auto flex flex-col gap-3 bg-black pt-4 pb-safe-4">
           {person.likesYou && !person.liked && (
             <p className="text-center text-sm">{person.name} likes you</p>
           )}
           {person.roomId ? (
-            <Button asChild variant="brand" size="xl">
+            <Button asChild variant="brand" size="xl" className="w-full">
               <Link href={`/chats/${person.roomId}`}>
                 <MessageSquare />
                 Chat

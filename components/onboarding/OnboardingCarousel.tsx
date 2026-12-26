@@ -34,7 +34,7 @@ export function OnboardingCarousel() {
   }, [api])
 
   return (
-    <div className="flex flex-col h-screen bg-black text-white font-sans overflow-hidden ">
+    <div className="flex flex-col h-dvh bg-black text-white font-sans overflow-hidden">
       <div className="flex-1 relative">
         <Carousel 
           setApi={setApi} 
@@ -74,7 +74,7 @@ export function OnboardingCarousel() {
 
         {/* Action Buttons */}
         <div className="w-full flex flex-col items-center gap-4 mb-4">
-          <Button asChild variant="brand" size="xl">
+          <Button asChild variant="brand" size="xl" className="w-full">
             <Link href="/signup">Create an account</Link>
           </Button>
 

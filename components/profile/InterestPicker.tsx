@@ -1,5 +1,6 @@
 "use client"
 
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { INTERESTS } from "@/lib/profile-rules"
 import { cn } from "@/lib/utils"
 
@@ -10,35 +11,26 @@ interface InterestPickerProps {
 }
 
 export function InterestPicker({ selected, onChange, className }: InterestPickerProps) {
-  const toggleInterest = (interest: string) => {
-    onChange(
-      selected.includes(interest)
-        ? selected.filter((item) => item !== interest)
-        : [...selected, interest]
-    )
-  }
-
   return (
-    <div className={cn("flex flex-wrap gap-3", className)}>
-      {INTERESTS.map((interest) => {
-        const isSelected = selected.includes(interest)
-        return (
-          <button
-            key={interest}
-            type="button"
-            aria-pressed={isSelected}
-            onClick={() => toggleInterest(interest)}
-            className={cn(
-              "px-4 py-2.5 rounded-full border text-sm font-medium transition-colors",
-              isSelected
-                ? "bg-brand-gold text-black border-brand-gold"
-                : "bg-transparent text-white border-brand-gold/50 hover:border-brand-gold hover:bg-brand-gold/10"
-            )}
-          >
-            {interest}
-          </button>
-        )
-      })}
-    </div>
+    <ToggleGroup
+      type="multiple"
+      variant="outline"
+      size="lg"
+      spacing={3}
+      aria-label="Interests"
+      value={selected}
+      onValueChange={onChange}
+      className={cn("w-full flex-wrap", className)}
+    >
+      {INTERESTS.map((interest) => (
+        <ToggleGroupItem
+          key={interest}
+          value={interest}
+          className="border-brand-gold/50 data-[state=on]:border-brand-gold data-[state=on]:bg-brand-gold data-[state=on]:text-black"
+        >
+          {interest}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   )
 }

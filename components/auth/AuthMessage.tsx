@@ -17,7 +17,7 @@ export function AuthMessage({ title, children, action }: AuthMessageProps) {
         <StepHeading title={title} description={children} />
       </div>
       {action && (
-        <Button asChild variant="brand" size="xl">
+        <Button asChild variant="brand" size="xl" className="w-full">
           <Link href={action.href}>{action.label}</Link>
         </Button>
       )}

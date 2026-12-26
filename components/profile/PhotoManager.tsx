@@ -5,6 +5,7 @@ import type { FunctionReturnType } from "convex/server"
 import { MoreVertical, Plus, Star, Trash2 } from "lucide-react"
 import { api } from "@/convex/_generated/api"
 import { PersonPhoto } from "@/components/people/PersonPhoto"
+import { PhotoInput } from "@/components/photos/PhotoInput"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -15,7 +16,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { FieldError } from "@/components/ui/field"
 import { MAX_PHOTOS } from "@/lib/profile-rules"
-import { getPhotoError, PHOTO_TYPES, readPhoto } from "@/lib/read-photo"
 import { uploadPhoto } from "@/lib/upload-photo"
 import { useBusy } from "@/lib/use-busy"
 
@@ -29,21 +29,11 @@ export function PhotoManager({ photos, note }: { photos: MyProfile["photos"]; no
   const makeMainPhoto = useMutation(api.profiles.makeMainPhoto)
   const { run, isBusy, error, setError } = useBusy()
 
-  const handleAdd = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const input = event.target
-    const file = input.files?.[0]
-    if (!file) return
-    const problem = getPhotoError(file)
-    if (problem) {
-      setError(problem)
-    } else {
-      await run(async () => {
-        const storageId = await uploadPhoto(await readPhoto(file), () => createUploadUrl())
-        await addPhoto({ storageId })
-      })
-    }
-    input.value = "" // Lets the same file be picked again.
-  }
+  const handleAdd = (photo: string) =>
+    run(async () => {
+      const storageId = await uploadPhoto(photo, () => createUploadUrl())
+      await addPhoto({ storageId })
+    })
 
   return (
     <section className="flex flex-col gap-3">
@@ -111,13 +101,7 @@ export function PhotoManager({ photos, note }: { photos: MyProfile["photos"]; no
             <label className="flex aspect-[4/5] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-brand-gold">
               <Plus aria-hidden className="size-5" />
               {isBusy ? "Saving…" : "Add photo"}
-              <input
-                type="file"
-                accept={PHOTO_TYPES}
-                disabled={isBusy}
-                onChange={handleAdd}
-                className="sr-only"
-              />
+              <PhotoInput disabled={isBusy} onPhoto={handleAdd} onError={setError} />
             </label>
           </li>
         )}

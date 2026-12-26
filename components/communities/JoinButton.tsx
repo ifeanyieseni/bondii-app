@@ -3,12 +3,11 @@
 import { useMutation } from "convex/react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { Button } from "@/components/ui/button"
 import { FieldError } from "@/components/ui/field"
-import { errorMessage } from "@/lib/error-message"
+import { useBusy } from "@/lib/use-busy"
 
 interface JoinButtonProps {
   community: { _id: Id<"rooms">; name: string; isMember: boolean }
@@ -19,8 +18,7 @@ interface JoinButtonProps {
 export function JoinButton({ community, size }: JoinButtonProps) {
   const router = useRouter()
   const join = useMutation(api.communities.join)
-  const [isJoining, setIsJoining] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { run, isBusy: isJoining, error } = useBusy()
 
   if (community.isMember) {
     return (
@@ -33,15 +31,7 @@ export function JoinButton({ community, size }: JoinButtonProps) {
   }
 
   const handleJoin = async () => {
-    setIsJoining(true)
-    setError(null)
-    try {
-      await join({ roomId: community._id })
-      router.push(`/chats/${community._id}`)
-    } catch (problem) {
-      setError(errorMessage(problem))
-      setIsJoining(false)
-    }
+    if (await run(() => join({ roomId: community._id }))) router.push(`/chats/${community._id}`)
   }
 
   return (

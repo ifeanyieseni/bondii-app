@@ -7,9 +7,11 @@ import { TeamReports } from "@/components/team/TeamReports"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useMemberQuery } from "@/lib/use-member-query"
+import { useUrlChoice } from "@/lib/use-url-choice"
 
 export function TeamPage() {
   const waiting = useMemberQuery(api.team.waiting, {})
+  const [tab, setTab] = useUrlChoice("tab", ["photos", "reports", "closed"])
   const tabs = [
     { id: "photos", label: "Photos", count: waiting?.photos, content: <TeamPhotos /> },
     { id: "reports", label: "Reports", count: waiting?.reports, content: <TeamReports /> },
@@ -17,7 +19,7 @@ export function TeamPage() {
   ]
 
   return (
-    <Tabs defaultValue="photos" className="gap-6">
+    <Tabs value={tab} onValueChange={setTab} className="gap-6">
       <TabsList className="w-full">
         {tabs.map(({ id, label, count }) => (
           <TabsTrigger key={id} value={id}>

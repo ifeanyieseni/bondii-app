@@ -5,6 +5,7 @@ import { mutation, query, type QueryCtx } from "./_generated/server"
 import { fail, requireMember } from "./model/access"
 import { limitTo } from "./model/limits"
 import { closeAccount } from "./model/moderation"
+import { notify } from "./model/notify"
 import { findVisible, likeEachOther } from "./model/people"
 import { mainPhotoUrl } from "./model/photos"
 import { findMyRoom } from "./model/rooms"
@@ -199,6 +200,7 @@ export const send = mutation({
         message: { roomId: room._id, body },
         status: "open",
       })
+      await notify(ctx, { kind: "report" })
       await closeAccount(ctx, me.userId, "Sexual content in a message")
       return "closed"
     }
@@ -215,6 +217,7 @@ export const send = mutation({
       },
     })
     await ctx.db.patch("roomMembers", membership._id, { readCount: messageCount })
+    await notify(ctx, { kind: "message", messageId, number: messageCount })
     return "sent"
   },
 })

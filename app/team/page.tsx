@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { TeamPage } from "@/components/team/TeamPage"
-import { BackButton } from "@/components/ui/back-button"
+import { BackButton } from "@/components/navigation/BackButton"
 import { getViewer } from "@/lib/viewer"
 
 export const metadata = { title: "Team page | Bondii" }

@@ -1,52 +1,53 @@
 "use client"
 
-import { Home, Binoculars, CalendarDays, Heart, MessageSquare } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { Binoculars, CalendarDays, Heart, Home, MessageSquare } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { api } from "@/convex/_generated/api"
 import { useMemberQuery } from "@/lib/use-member-query"
 
+const CHATS = "/chats"
+const ITEMS = [
+  { icon: Home, label: "Home", href: "/dashboard" },
+  { icon: Binoculars, label: "Explore", href: "/explore" },
+  { icon: CalendarDays, label: "Outings", href: "/outings" },
+  { icon: Heart, label: "Loved", href: "/loved" },
+  { icon: MessageSquare, label: "Chat", href: CHATS },
+]
+
 export function BottomNav() {
   const pathname = usePathname()
   const unread = useMemberQuery(api.chats.unreadChats, {}) ?? 0
 
-  const navItems = [
-    { icon: Home, label: "Home", href: "/dashboard" },
-    { icon: Binoculars, label: "Explore", href: "/explore" },
-    { icon: CalendarDays, label: "Outings", href: "/outings" },
-    { icon: Heart, label: "Loved", href: "/loved" },
-    { icon: MessageSquare, label: "Chat", href: "/chats" },
-  ]
-
   return (
-    <nav aria-label="Main" className="fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-3 bg-zinc-900/60 backdrop-blur-xl rounded-[32px] flex items-center gap-3 z-50 border border-white/5 shadow-2xl">
-      {navItems.map((item, index) => {
-        const Icon = item.icon
-        const badge = item.href === "/chats" ? unread : 0
-        const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`)
-
-        if (isActive) {
+    <nav
+      aria-label="Main"
+      // Closer together on narrow phones, where the full width doesn't fit.
+      className="fixed inset-x-0 bottom-safe-6 z-50 mx-auto flex w-fit items-center gap-1 rounded-full border border-white/5 bg-zinc-900/60 p-2 shadow-2xl backdrop-blur-xl min-[400px]:gap-3 min-[400px]:px-4"
+    >
+      {ITEMS.map(({ icon: Icon, label, href }) => {
+        if (pathname === href || pathname.startsWith(`${href}/`)) {
           return (
             <Link
-              key={index}
-              href={item.href}
-              className="flex items-center gap-2 px-5 py-2.5 bg-brand-gradient rounded-full"
+              key={href}
+              href={href}
               aria-current="page"
+              className="flex items-center gap-2 rounded-full bg-brand-gradient px-4 py-3 text-xs font-bold text-black"
             >
-              <Icon aria-hidden className={cn("w-5 h-5 text-black", item.icon !== CalendarDays && "fill-black")} />
-              <span className="text-xs font-bold text-black">{item.label}</span>
+              <Icon aria-hidden className="size-5" />
+              {label}
             </Link>
           )
         }
+        const badge = href === CHATS ? unread : 0
         return (
           <Link
-            key={index}
-            href={item.href}
-            aria-label={badge > 0 ? `${item.label}, ${badge} unread` : item.label}
-            className="relative p-3 text-white/60 hover:text-white transition-colors"
+            key={href}
+            href={href}
+            aria-label={badge > 0 ? `${label}, ${badge} unread` : label}
+            className="relative p-2.5 text-white/60 transition-colors hover:text-white"
           >
-            <Icon aria-hidden className="w-6 h-6" />
+            <Icon aria-hidden className="size-6" />
             {badge > 0 && (
               <span
                 aria-hidden

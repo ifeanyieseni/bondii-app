@@ -2,7 +2,6 @@
 
 import { useMutation } from "convex/react"
 import Link from "next/link"
-import { useState } from "react"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { JoinButton } from "@/components/communities/JoinButton"
@@ -29,16 +28,16 @@ import {
 } from "@/components/ui/empty"
 import { FieldError } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
-import { errorMessage } from "@/lib/error-message"
 import { formatMembers } from "@/lib/format-chat"
 import { revealClassName } from "@/lib/motion"
+import { useBusy } from "@/lib/use-busy"
 import { useMemberPages, useMemberQuery } from "@/lib/use-member-query"
 import { cn } from "@/lib/utils"
 
 export function CommunityDetails({ id }: { id: string }) {
   const community = useMemberQuery(api.communities.get, { id })
   const leave = useMutation(api.communities.leave)
-  const [error, setError] = useState<string | null>(null)
+  const { run, error } = useBusy()
 
   if (community === undefined) {
     return (
@@ -65,15 +64,6 @@ export function CommunityDetails({ id }: { id: string }) {
         </EmptyContent>
       </Empty>
     )
-  }
-
-  const handleLeave = async () => {
-    setError(null)
-    try {
-      await leave({ roomId: community._id })
-    } catch (problem) {
-      setError(errorMessage(problem))
-    }
   }
 
   return (
@@ -106,7 +96,9 @@ export function CommunityDetails({ id }: { id: string }) {
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Stay</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={handleLeave}>Leave</AlertDialogAction>
+                <AlertDialogAction variant="destructive" onClick={() => run(() => leave({ roomId: community._id }))}>
+                  Leave
+                </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>

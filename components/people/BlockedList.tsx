@@ -2,9 +2,7 @@
 
 import { useMutation } from "convex/react"
 import Link from "next/link"
-import { useState } from "react"
 import { api } from "@/convex/_generated/api"
-import type { Id } from "@/convex/_generated/dataModel"
 import { Button } from "@/components/ui/button"
 import {
   Empty,
@@ -15,22 +13,13 @@ import {
 } from "@/components/ui/empty"
 import { FieldError } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
-import { errorMessage } from "@/lib/error-message"
+import { useBusy } from "@/lib/use-busy"
 import { useMemberQuery } from "@/lib/use-member-query"
 
 export function BlockedList() {
   const people = useMemberQuery(api.safety.blocked, {})
   const unblock = useMutation(api.safety.unblock)
-  const [error, setError] = useState<string | null>(null)
-
-  const handleUnblock = async (userId: Id<"users">) => {
-    setError(null)
-    try {
-      await unblock({ userId })
-    } catch (problem) {
-      setError(errorMessage(problem))
-    }
-  }
+  const { run, isBusy, error } = useBusy()
 
   if (people === undefined) {
     return (
@@ -71,7 +60,8 @@ export function BlockedList() {
               type="button"
               variant="outline"
               aria-label={`Unblock ${person.name}`}
-              onClick={() => handleUnblock(person.userId)}
+              disabled={isBusy}
+              onClick={() => run(() => unblock({ userId: person.userId }))}
             >
               Unblock
             </Button>

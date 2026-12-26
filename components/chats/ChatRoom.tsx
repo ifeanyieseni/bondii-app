@@ -9,7 +9,7 @@ import { MessageComposer } from "@/components/chats/MessageComposer"
 import { MessageList } from "@/components/chats/MessageList"
 import { RoomAvatar } from "@/components/chats/RoomAvatar"
 import { PersonMenu } from "@/components/people/PersonMenu"
-import { BackButton } from "@/components/ui/back-button"
+import { BackButton } from "@/components/navigation/BackButton"
 import { Button } from "@/components/ui/button"
 import {
   Empty,
@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatMembers } from "@/lib/format-chat"
+import { clearNotices } from "@/lib/push"
 import { useMemberQuery } from "@/lib/use-member-query"
 
 export function ChatRoom({ id }: { id: string }) {
@@ -64,7 +65,7 @@ export function ChatRoom({ id }: { id: string }) {
 
   return (
     <main className="flex h-dvh flex-col text-foreground">
-      <header className="flex items-center gap-3 px-6 py-4">
+      <header className="flex items-center gap-3 px-6 pt-safe-4 pb-4">
         <BackButton fallbackHref="/chats" />
         <Link
           href={room.personId ? `/people/${room.personId}` : `/communities/${room.roomId}`}
@@ -105,7 +106,9 @@ function useMarkRead(roomId: Id<"rooms"> | undefined, messageCount: number | und
     if (roomId === undefined) return
     const mark = () => {
       // Nothing to tell the person if this fails. The count clears next time.
-      if (document.visibilityState === "visible") markRead({ roomId }).catch(console.error)
+      if (document.visibilityState !== "visible") return
+      markRead({ roomId }).catch(console.error)
+      clearNotices(roomId).catch(console.error)
     }
     mark()
     document.addEventListener("visibilitychange", mark)

@@ -2,14 +2,14 @@
 
 import { useAuthActions } from "@convex-dev/auth/react"
 import { useQuery } from "convex/react"
-import { Ban, LogOut, Menu, Pencil, ShieldCheck, User, UsersRound, type LucideIcon } from "lucide-react"
+import { Ban, Bell, LogOut, Menu, Pencil, ShieldCheck, User, UsersRound, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { api } from "@/convex/_generated/api"
 import { PersonAvatar } from "@/components/people/PersonPhoto"
 import { Badge } from "@/components/ui/badge"
-import { CircularIconButton } from "@/components/ui/circular-icon-button"
+import { Button } from "@/components/ui/button"
 import {
   Sheet,
   SheetClose,
@@ -19,9 +19,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
-
-const itemClassName =
-  "flex w-full items-center gap-4 rounded-xl p-3 text-left text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand-gold"
 
 export function DashboardSidebar() {
   const router = useRouter()
@@ -43,6 +40,7 @@ export function DashboardSidebar() {
   const links: { icon: LucideIcon; label: string; href: string; count?: number }[] = [
     { icon: User, label: "My profile", href: user ? `/people/${user.userId}` : "/dashboard" },
     { icon: Pencil, label: "Edit profile", href: "/profile" },
+    { icon: Bell, label: "Notifications", href: "/notifications" },
     { icon: Ban, label: "Blocked people", href: "/blocked" },
     { icon: ShieldCheck, label: "Community guidelines", href: "/guidelines" },
     ...(user?.isTeam ? [{ icon: UsersRound, label: "Team page", href: "/team", count: waiting }] : []),
@@ -51,7 +49,9 @@ export function DashboardSidebar() {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <CircularIconButton icon={Menu} type="button" aria-label="Open menu" />
+        <Button type="button" variant="secondary" size="icon-lg" aria-label="Open menu">
+          <Menu className="size-5" />
+        </Button>
       </SheetTrigger>
       <SheetContent side="left">
         <SheetHeader>
@@ -63,23 +63,27 @@ export function DashboardSidebar() {
         </SheetHeader>
         <nav aria-label="Account" className="flex flex-col gap-1 px-3">
           {links.map(({ icon: Icon, label, href, count = 0 }) => (
-            <SheetClose asChild key={label}>
-              <Link href={href} className={itemClassName}>
-                <Icon aria-hidden className="size-5" />
-                {label}
-                {count > 0 && <Badge className="ml-auto tabular-nums">{count}</Badge>}
-              </Link>
-            </SheetClose>
+            <Button asChild key={label} variant="ghost" size="lg" className="justify-start">
+              <SheetClose asChild>
+                <Link href={href}>
+                  <Icon aria-hidden />
+                  {label}
+                  {count > 0 && <Badge className="ml-auto tabular-nums">{count}</Badge>}
+                </Link>
+              </SheetClose>
+            </Button>
           ))}
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="lg"
+            className="justify-start"
             onClick={handleSignOut}
             disabled={isSigningOut}
-            className={itemClassName}
           >
-            <LogOut aria-hidden className="size-5" />
+            <LogOut aria-hidden />
             {isSigningOut ? "Signing out…" : "Sign out"}
-          </button>
+          </Button>
         </nav>
       </SheetContent>
     </Sheet>

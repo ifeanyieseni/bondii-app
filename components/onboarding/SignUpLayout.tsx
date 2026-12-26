@@ -2,7 +2,7 @@
 
 import React from "react"
 import { ChevronLeft } from "lucide-react"
-import { CircularIconButton } from "@/components/ui/circular-icon-button"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 interface SignUpLayoutProps {
@@ -21,18 +21,20 @@ export function SignUpLayout({
   className,
 }: SignUpLayoutProps) {
   return (
-    <div className={cn("flex flex-col min-h-svh bg-black text-white px-6 pt-6 pb-16", className)}>
+    <div className={cn("flex flex-col min-h-svh bg-black text-white px-6 pt-safe-6 pb-16", className)}>
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
-        <CircularIconButton
-          icon={ChevronLeft}
+        <Button
           type="button"
+          variant="secondary"
+          size="icon-lg"
           aria-label="Go back"
-          iconClassName="size-6"
           onClick={onBack}
           disabled={!onBack}
           className="disabled:invisible"
-        />
+        >
+          <ChevronLeft className="size-6" />
+        </Button>
         <div className="w-10 h-10 flex items-center justify-center rounded-full border border-white/20 text-xs font-medium text-white/80 tabular-nums">
           {currentStep}/{totalSteps}
         </div>

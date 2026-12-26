@@ -126,6 +126,17 @@ export default defineSchema({
     action: v.string(),
   }),
 
+  // Browsers that show notifications. Each belongs to one sign-in, and stops with it.
+  pushDevices: defineTable({
+    userId: v.id("users"),
+    sessionId: v.string(),
+    endpoint: v.string(), // The browser's own address at Google, Apple or Mozilla
+    p256dh: v.string(),
+    auth: v.string(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_endpoint", ["endpoint"]),
+
   // For the Bondii team only. See team.ts.
   reports: defineTable({
     reporterId: v.union(v.id("users"), v.null()), // null when Bondii caught it itself

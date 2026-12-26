@@ -105,7 +105,7 @@ export default function SignInPage({ isReturning }: { isReturning: boolean }) {
             disabled={isSubmitting}
             variant="brand"
             size="xl"
-            className="mt-2"
+            className="mt-2 w-full"
           >
             {isSubmitting ? "Logging in…" : "Log in"}
           </Button>

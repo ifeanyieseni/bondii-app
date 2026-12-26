@@ -2,8 +2,8 @@
 
 import { Button } from "@/components/ui/button"
 import { StepHeading } from "@/components/onboarding/StepHeading"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { LOOKING_FOR } from "@/lib/profile-rules"
-import { cn } from "@/lib/utils"
 import { Heart, Users, HeartHandshake, Coffee } from "lucide-react"
 
 const ICONS = {
@@ -28,36 +28,32 @@ export function IdealMatchStep({ selected, onChange, onNext }: IdealMatchStepPro
       />
 
       <div className="flex-1 flex flex-col justify-center">
-        <div className="grid grid-cols-2 gap-4">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          spacing={4}
+          aria-label="What you are looking for"
+          value={selected}
+          // Tapping the same one again sends "", which would leave nothing chosen.
+          onValueChange={(match) => match && onChange(match)}
+          className="grid w-full grid-cols-2"
+        >
           {LOOKING_FOR.map((option) => {
             const Icon = ICONS[option.id]
-            const isSelected = selected === option.id
             return (
-              <button
+              <ToggleGroupItem
                 key={option.id}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => onChange(option.id)}
-                className={cn(
-                  "flex flex-col items-center justify-center gap-3 p-4 rounded-3xl border-2 transition-colors aspect-square",
-                  isSelected
-                    ? "bg-brand-surface border-brand-gold"
-                    : "bg-black border-white/10 hover:border-white/30 hover:bg-brand-surface"
-                )}
+                value={option.id}
+                className="aspect-square h-auto flex-col gap-3 whitespace-normal data-[state=on]:border-brand-gold"
               >
-                <div className="flex size-16 items-center justify-center rounded-full bg-white text-black">
+                <span className="flex size-16 items-center justify-center rounded-full bg-white text-black">
                   <Icon className="size-8 fill-current" />
-                </div>
-                <span className={cn(
-                  "text-center text-sm font-medium transition-colors",
-                  isSelected ? "text-white" : "text-white/60"
-                )}>
-                  {option.label}
                 </span>
-              </button>
+                {option.label}
+              </ToggleGroupItem>
             )
           })}
-        </div>
+        </ToggleGroup>
       </div>
 
       <div className="mt-auto">
@@ -66,6 +62,7 @@ export function IdealMatchStep({ selected, onChange, onNext }: IdealMatchStepPro
           disabled={!selected}
           variant="brand"
           size="xl"
+          className="w-full"
         >
           Continue
         </Button>

@@ -8,7 +8,7 @@ interface DashboardHeaderProps {
 
 export function DashboardHeader({ title, action }: DashboardHeaderProps) {
   return (
-    <header className="sticky top-0 z-40 flex items-center justify-between bg-black px-6 py-4">
+    <header className="sticky top-0 z-40 flex items-center justify-between bg-black px-6 pt-safe-4 pb-4">
       <DashboardSidebar />
       <h1 className="rounded-full bg-brand-gradient px-6 py-2 text-xs font-bold text-white">{title}</h1>
       {action ?? <div className="size-10" />}

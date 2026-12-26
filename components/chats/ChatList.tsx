@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { formatWhen } from "@/lib/format-chat"
 import { revealClassName } from "@/lib/motion"
 import { useMemberQuery } from "@/lib/use-member-query"
+import { useUrlChoice } from "@/lib/use-url-choice"
 import { cn } from "@/lib/utils"
 
 const FILTERS = [
@@ -31,7 +32,7 @@ const FILTERS = [
 export function ChatList() {
   const chats = useMemberQuery(api.chats.list, {})
   const [search, setSearch] = useState("")
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all")
+  const [filter, setFilter] = useUrlChoice("show", FILTERS.map(({ id }) => id))
 
   if (chats === undefined) {
     return (

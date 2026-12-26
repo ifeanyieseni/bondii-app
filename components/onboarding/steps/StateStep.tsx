@@ -71,7 +71,7 @@ function RegionForm({ country, initialRegion, onSelect }: RegionFormProps) {
         disabled={!trimmedRegion}
         variant="brand"
         size="xl"
-        className="mt-auto"
+        className="mt-auto w-full"
       >
         Continue
       </Button>

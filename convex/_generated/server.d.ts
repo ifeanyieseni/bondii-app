@@ -36,6 +36,8 @@ type Env = {
   readonly RESEND_API_KEY: string | undefined;
   readonly SENDER_EMAIL: string | undefined;
   readonly SITE_URL: string | undefined;
+  readonly VAPID_PRIVATE_KEY: string | undefined;
+  readonly VAPID_PUBLIC_KEY: string | undefined;
 };
 
 /**

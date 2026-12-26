@@ -1,5 +1,5 @@
 import { OutingDetails } from "@/components/outings/OutingDetails"
-import { BackButton } from "@/components/ui/back-button"
+import { BackButton } from "@/components/navigation/BackButton"
 
 export const metadata = { title: "Outing | Bondii" }
 

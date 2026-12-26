@@ -57,6 +57,19 @@ pnpm exec convex env set RESEND_API_KEY
 
 Real emails go out as soon as both are set, and links stop showing on the page.
 
+## Turn on notifications
+
+Members hear about new messages when Bondii is closed. This needs one pair of keys, made once:
+
+```
+node scripts/notification-keys.mjs | pnpm exec convex env set
+```
+
+Making new keys later stops notifications on every phone until its owner turns them on again.
+
+On an iPhone, notifications only work after adding Bondii to the home screen. Android and computers
+don't need that.
+
 ## Add an outing
 
 Only the team can do this, from the Convex dashboard: open **Functions**, choose `outings:create`
@@ -115,6 +128,7 @@ Set these on the live Convex deployment, and leave `LOCAL_DEV` unset:
 
 - `SITE_URL`: the address of the website
 - `RESEND_API_KEY` and `SENDER_EMAIL`: without them nobody can confirm an email or reset a password
+- `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`: without them notifications aren't offered
 - `AUTH_GOOGLE_CLIENT_ID` and `AUTH_GOOGLE_CLIENT_SECRET`. In Google, also add the live redirect
   address, `https://<your deployment>.convex.site/oauth/google/callback`
 

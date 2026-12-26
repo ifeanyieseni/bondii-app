@@ -3,6 +3,7 @@
 import React, { useState } from "react"
 import { Controller, useWatch, type UseFormReturn } from "react-hook-form"
 import { Button } from "@/components/ui/button"
+import { PhotoInput } from "@/components/photos/PhotoInput"
 import { StepHeading } from "@/components/onboarding/StepHeading"
 import { Input } from "@/components/ui/input"
 import { Field, FieldContent, FieldError, FieldLabel } from "@/components/ui/field"
@@ -22,7 +23,6 @@ import {
 import { CalendarIcon, Camera } from "lucide-react"
 import { format, subYears } from "date-fns"
 import { cn } from "@/lib/utils"
-import { getPhotoError, PHOTO_TYPES, readPhoto } from "@/lib/read-photo"
 import {
   latestAllowedBirthDate,
   type ProfileFormInput,
@@ -52,24 +52,6 @@ export function ProfileStep({ form, dialCode, onNext }: ProfileStepProps) {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false)
   const [latestBirthDate] = useState(latestAllowedBirthDate)
 
-  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const input = e.target
-    const file = input.files?.[0]
-    if (!file) return
-    const message = getPhotoError(file)
-    if (message) {
-      setError("photo", { message })
-    } else {
-      try {
-        setValue("photo", await readPhoto(file))
-        clearErrors("photo")
-      } catch {
-        setError("photo", { message: "We couldn't read that photo. Try another one" })
-      }
-    }
-    input.value = "" // Lets the same file be picked again.
-  }
-
   return (
     <div className="flex flex-1 flex-col gap-8">
       <StepHeading title="Profile section" />
@@ -84,17 +66,13 @@ export function ProfileStep({ form, dialCode, onNext }: ProfileStepProps) {
             )}
           </div>
           <label
-            htmlFor="avatar-upload"
             className="absolute bottom-0 right-0 size-8 rounded-full bg-brand-gradient flex items-center justify-center cursor-pointer border-2 border-black has-focus-visible:ring-2 has-focus-visible:ring-brand-gold"
           >
             <span className="sr-only">Upload a profile photo</span>
             <Camera className="size-4 text-white" />
-            <input
-              id="avatar-upload"
-              type="file"
-              accept={PHOTO_TYPES}
-              className="sr-only"
-              onChange={handlePhotoChange}
+            <PhotoInput
+              onPhoto={(added) => setValue("photo", added)}
+              onError={(message) => (message ? setError("photo", { message }) : clearErrors("photo"))}
             />
           </label>
         </div>
@@ -237,6 +215,7 @@ export function ProfileStep({ form, dialCode, onNext }: ProfileStepProps) {
           type="submit"
           variant="brand"
           size="xl"
+          className="w-full"
         >
           Continue
         </Button>

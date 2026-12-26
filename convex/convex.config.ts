@@ -19,6 +19,9 @@ const app = defineApp({
     // "not-set" for both and its button stays hidden.
     AUTH_GOOGLE_CLIENT_ID: v.string(),
     AUTH_GOOGLE_CLIENT_SECRET: v.string(),
+    // The pair of keys for notifications. Without them, they aren't offered.
+    VAPID_PUBLIC_KEY: v.optional(v.string()),
+    VAPID_PRIVATE_KEY: v.optional(v.string()),
     // "true" only on a developer's own machine. See model/environment.ts.
     LOCAL_DEV: v.optional(v.string()),
   },

@@ -51,6 +51,12 @@ export const remove = mutation({
       .unique()
     if (team !== null) await ctx.db.delete("team", team._id)
 
+    const devices = await ctx.db
+      .query("pushDevices")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect()
+    for (const { _id } of devices) await ctx.db.delete("pushDevices", _id)
+
     // Without these the password that is left belongs to nobody and opens nothing.
     // The library has no way to delete it.
     await ctx.runMutation(components.authEmail.verifiedEmails.deleteUser, { userId })

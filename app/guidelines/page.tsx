@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { BackButton } from "@/components/ui/back-button"
+import { BackButton } from "@/components/navigation/BackButton"
 import { GUIDELINES, GUIDELINES_UPDATED, SAFETY_TIPS } from "@/lib/guidelines"
 
 export const metadata: Metadata = {

@@ -7,7 +7,7 @@ import { useStartPasswordRecovery } from "@convex-dev/auth/methods/email-passwor
 import { api } from "@/convex/_generated/api"
 import { CheckEmail } from "@/components/auth/CheckEmail"
 import { StepHeading } from "@/components/onboarding/StepHeading"
-import { BackButton } from "@/components/ui/back-button"
+import { BackButton } from "@/components/navigation/BackButton"
 import { Button } from "@/components/ui/button"
 import { Field, FieldContent, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -80,7 +80,7 @@ export function ForgotPassword() {
                 <FieldError errors={[errors.email]} />
               </FieldContent>
             </Field>
-            <Button type="submit" disabled={isSubmitting} variant="brand" size="xl" className="mt-2">
+            <Button type="submit" disabled={isSubmitting} variant="brand" size="xl" className="mt-2 w-full">
               {isSubmitting ? "Sending…" : "Send the link"}
             </Button>
           </form>

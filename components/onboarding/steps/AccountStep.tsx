@@ -59,7 +59,7 @@ export function AccountStep({ form, onNext, isReturning }: AccountStepProps) {
           disabled={isSubmitting}
           variant="brand"
           size="xl"
-          className="mt-2"
+          className="mt-2 w-full"
         >
           {isSubmitting ? "Creating your account…" : "Create an account"}
         </Button>

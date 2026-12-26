@@ -78,7 +78,7 @@ export function MessageComposer({ roomId, name }: { roomId: Id<"rooms">; name: s
         event.preventDefault()
         handleSend()
       }}
-      className="flex flex-col gap-2 px-6 pt-2 pb-6"
+      className="flex flex-col gap-2 px-6 pt-2 pb-safe-6"
     >
       {error && <FieldError>{error}</FieldError>}
       <InputGroup className="h-auto">

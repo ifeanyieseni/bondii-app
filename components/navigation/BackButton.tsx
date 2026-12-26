@@ -1,8 +1,8 @@
 "use client"
 
-import { useRouter } from "next/navigation"
 import { ChevronLeft } from "lucide-react"
-import { CircularIconButton } from "@/components/ui/circular-icon-button"
+import { useRouter } from "next/navigation"
+import { Button } from "@/components/ui/button"
 
 /** Goes back, or to the fallback when the page was opened in a new tab. */
 export function BackButton({ fallbackHref = "/" }: { fallbackHref?: string }) {
@@ -14,12 +14,8 @@ export function BackButton({ fallbackHref = "/" }: { fallbackHref?: string }) {
   }
 
   return (
-    <CircularIconButton
-      icon={ChevronLeft}
-      type="button"
-      aria-label="Go back"
-      iconClassName="size-6"
-      onClick={handleClick}
-    />
+    <Button type="button" variant="secondary" size="icon-lg" aria-label="Go back" onClick={handleClick}>
+      <ChevronLeft className="size-6" />
+    </Button>
   )
 }

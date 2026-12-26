@@ -2,6 +2,7 @@ import { v } from "convex/values"
 import { mutation, query } from "./_generated/server"
 import { fail, findProfile, requireMember } from "./model/access"
 import { limitTo } from "./model/limits"
+import { notify } from "./model/notify"
 import { findChoice } from "./model/people"
 import { findMyRoom } from "./model/rooms"
 import { MAX_REPORT_DETAILS, REPORT_REASONS } from "../lib/chat-rules"
@@ -107,6 +108,7 @@ export const report = mutation({
       message,
       status: "open",
     })
+    await notify(ctx, { kind: "report" })
     return null
   },
 })

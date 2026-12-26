@@ -67,6 +67,7 @@ export function GoogleSignIn({ isReturning, children }: GoogleSignInProps) {
         type="button"
         variant="outline"
         size="xl"
+        className="w-full"
         disabled={isLeaving || isFinishing}
         onClick={handleClick}
       >

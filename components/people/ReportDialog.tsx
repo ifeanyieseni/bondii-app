@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Textarea } from "@/components/ui/textarea"
 import { MAX_REPORT_DETAILS, REPORT_REASONS, type ReportReason } from "@/lib/chat-rules"
-import { errorMessage } from "@/lib/error-message"
+import { useBusy } from "@/lib/use-busy"
 
 interface ReportDialogProps {
   person: { userId: Id<"users">; name: string }
@@ -31,24 +31,16 @@ export function ReportDialog({ person, messageId, onClose }: ReportDialogProps) 
   const sendReport = useMutation(api.safety.report)
   const [reason, setReason] = useState<ReportReason | "">("")
   const [details, setDetails] = useState("")
-  const [status, setStatus] = useState<"open" | "sending" | "sent">("open")
-  const [error, setError] = useState<string | null>(null)
+  const [isSent, setIsSent] = useState(false)
+  const { run, isBusy, error, setError } = useBusy()
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (reason === "") return setError("Choose a reason")
-    setStatus("sending")
-    setError(null)
-    try {
-      await sendReport({ userId: person.userId, messageId, reason, details })
-      setStatus("sent")
-    } catch (problem) {
-      setError(errorMessage(problem))
-      setStatus("open")
-    }
+    setIsSent(await run(() => sendReport({ userId: person.userId, messageId, reason, details })))
   }
 
-  if (status === "sent") {
+  if (isSent) {
     return (
       <Dialog open onOpenChange={onClose}>
         <DialogContent>
@@ -100,8 +92,8 @@ export function ReportDialog({ person, messageId, onClose }: ReportDialogProps) 
           </div>
           {error && <FieldError>{error}</FieldError>}
           <DialogFooter>
-            <Button type="submit" disabled={status === "sending"}>
-              {status === "sending" ? "Sending…" : "Send report"}
+            <Button type="submit" disabled={isBusy}>
+              {isBusy ? "Sending…" : "Send report"}
             </Button>
           </DialogFooter>
         </form>

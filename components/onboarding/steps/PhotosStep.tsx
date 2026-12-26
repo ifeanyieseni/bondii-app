@@ -2,11 +2,11 @@
 
 import React, { useState } from "react"
 import { Button } from "@/components/ui/button"
+import { PhotoInput } from "@/components/photos/PhotoInput"
 import { StepHeading } from "@/components/onboarding/StepHeading"
 import { FieldError } from "@/components/ui/field"
 import { Camera, Plus } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { getPhotoError, PHOTO_TYPES, readPhoto } from "@/lib/read-photo"
 
 interface PhotosStepProps {
   photos: (string | null)[]
@@ -25,22 +25,8 @@ export function PhotosStep({
 }: PhotosStepProps) {
   const [error, setError] = useState<string | null>(null)
 
-  const handlePhotoUpload = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
-    const input = e.target
-    const file = input.files?.[0]
-    if (!file) return
-    const message = getPhotoError(file)
-    setError(message)
-    if (!message) {
-      try {
-        const photo = await readPhoto(file)
-        onChange((current) => current.map((item, i) => (i === index ? photo : item)))
-      } catch {
-        setError("We couldn't read that photo. Try another one")
-      }
-    }
-    input.value = "" // Lets the same file be picked again.
-  }
+  const handlePhoto = (index: number, photo: string) =>
+    onChange((current) => current.map((item, i) => (i === index ? photo : item)))
 
   const filledCount = photos.filter(Boolean).length
 
@@ -56,7 +42,6 @@ export function PhotosStep({
           {photos.map((photo, index) => (
             <div key={index} className="aspect-square relative">
               <label
-                htmlFor={`photo-upload-${index}`}
                 className={cn(
                   "size-full rounded-3xl flex items-center justify-center cursor-pointer overflow-hidden transition-colors has-focus-visible:ring-2 has-focus-visible:ring-brand-gold",
                   photo 
@@ -82,14 +67,11 @@ export function PhotosStep({
                   </div>
                 )}
                 
-                <input
-                  id={`photo-upload-${index}`}
+                <PhotoInput
                   aria-label={photo ? `Change photo ${index + 1}` : `Add photo ${index + 1}`}
                   disabled={isSaving}
-                  type="file"
-                  accept={PHOTO_TYPES}
-                  className="sr-only"
-                  onChange={(e) => handlePhotoUpload(index, e)}
+                  onPhoto={(added) => handlePhoto(index, added)}
+                  onError={setError}
                 />
               </label>
             </div>
@@ -106,6 +88,7 @@ export function PhotosStep({
           disabled={filledCount === 0 || isSaving}
           variant="brand"
           size="xl"
+          className="w-full"
         >
           {isSaving ? "Saving your profile…" : "Finish"}
         </Button>

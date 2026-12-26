@@ -1,5 +1,5 @@
 import { CommunityDetails } from "@/components/communities/CommunityDetails"
-import { BackButton } from "@/components/ui/back-button"
+import { BackButton } from "@/components/navigation/BackButton"
 
 export const metadata = { title: "Community | Bondii" }
 

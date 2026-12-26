@@ -2,6 +2,7 @@ import type { Doc, Id } from "../_generated/dataModel"
 import type { MutationCtx, QueryCtx } from "../_generated/server"
 import { getPhotoError } from "../../lib/read-photo"
 import { fail } from "./access"
+import { notify } from "./notify"
 
 type Ctx = QueryCtx | MutationCtx
 
@@ -26,7 +27,13 @@ export async function claimPhoto(ctx: MutationCtx, userId: Id<"users">, storageI
   }
   const problem = getPhotoError({ type: file.contentType ?? "", size: file.size })
   if (problem) fail(problem)
+  const waiting = await ctx.db
+    .query("photoOwners")
+    .withIndex("by_status", (q) => q.eq("status", "pending"))
+    .first()
   await ctx.db.insert("photoOwners", { storageId, userId, status: "pending" })
+  // The team hears about the first one, not about every one after it.
+  if (waiting === null) await notify(ctx, { kind: "photo" })
 }
 
 /** Deletes the file itself, not just the link to it. */

@@ -26,6 +26,7 @@ export function InterestsStep({ selected, onChange, onNext }: InterestsStepProps
           disabled={selected.length === 0}
           variant="brand"
           size="xl"
+          className="w-full"
         >
           Continue
         </Button>

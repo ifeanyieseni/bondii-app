@@ -2,7 +2,6 @@
 
 import { SlidersHorizontal } from "lucide-react"
 import { useId, useState } from "react"
-import { CircularIconButton } from "@/components/ui/circular-icon-button"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -61,12 +60,9 @@ export function ExploreFilter({ filters, onChange }: ExploreFilterProps) {
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <CircularIconButton
-          icon={SlidersHorizontal}
-          type="button"
-          aria-label="Filter people"
-          iconClassName="rotate-90"
-        />
+        <Button type="button" variant="secondary" size="icon-lg" aria-label="Filter people">
+          <SlidersHorizontal className="size-5 rotate-90" />
+        </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

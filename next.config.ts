@@ -4,6 +4,18 @@ import type { NextConfig } from "next";
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
 
 const nextConfig: NextConfig = {
+  // Nobody may show Bondii inside their own page, or have a file treated as something it isn't.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {
