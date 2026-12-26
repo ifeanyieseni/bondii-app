@@ -32,7 +32,7 @@ export function InstallDialog({ isOpen, onClose }: InstallDialogProps) {
     <Popup open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <PopupContent>
         <PopupHeader>
-          <PopupTitle>Put Bondii on your phone</PopupTitle>
+          <PopupTitle>Install Bondii</PopupTitle>
           <PopupDescription>
             It gets its own icon, opens like any other app, and can tell you about new messages.
           </PopupDescription>

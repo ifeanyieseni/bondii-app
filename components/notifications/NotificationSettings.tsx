@@ -76,13 +76,13 @@ export function NotificationSettings() {
           <Separator />
           <section className="flex flex-col gap-3">
             <div className="flex flex-col gap-0.5">
-              <h2 className="text-sm font-semibold">Put Bondii on your phone</h2>
+              <h2 className="text-sm font-semibold">Install Bondii</h2>
               <p className="text-sm text-muted-foreground">
                 It gets its own icon and opens like any other app.
               </p>
             </div>
             <Button type="button" variant="outline" size="lg" onClick={() => setIsInstallOpen(true)}>
-              Install Bondii
+              Install
             </Button>
             <InstallDialog isOpen={isInstallOpen} onClose={() => setIsInstallOpen(false)} />
           </section>

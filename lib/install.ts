@@ -40,16 +40,11 @@ export function useInstall() {
   const event = useSyncExternalStore(subscribe, () => waiting, () => null)
   const canInstall = useSyncExternalStore(never, () => !isInstalled(), () => false)
   const onIPhone = useSyncExternalStore(never, isIPhone, () => false)
-  const isPhone = useSyncExternalStore(
-    never,
-    () => window.matchMedia("(pointer: coarse)").matches,
-    () => false
-  )
   const install =
     event &&
     (async () => {
       await event.prompt()
       change(null) // It can only be asked once.
     })
-  return { canInstall, onIPhone, isPhone, install }
+  return { canInstall, onIPhone, install }
 }

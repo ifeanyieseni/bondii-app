@@ -1,3 +1,4 @@
+import { InstallPrompt } from "@/components/install/InstallPrompt";
 import { OnboardingCarousel } from "@/components/onboarding/OnboardingCarousel";
 
 export default function Page() {
@@ -6,6 +7,7 @@ export default function Page() {
       <div className="mx-auto w-full max-w-md">
         <OnboardingCarousel />
       </div>
+      <InstallPrompt />
     </div>
   );
 }
