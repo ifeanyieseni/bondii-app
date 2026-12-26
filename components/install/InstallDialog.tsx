@@ -1,15 +1,16 @@
 "use client"
 
 import { InstallSteps } from "@/components/install/InstallSteps"
-import { Button } from "@/components/ui/button"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+  Popup,
+  PopupBody,
+  PopupContent,
+  PopupDescription,
+  PopupFooter,
+  PopupHeader,
+  PopupTitle,
+} from "@/components/popup/Popup"
+import { Button } from "@/components/ui/button"
 import { FieldError } from "@/components/ui/field"
 import { useInstall } from "@/lib/install"
 import { useBusy } from "@/lib/use-busy"
@@ -28,25 +29,29 @@ export function InstallDialog({ isOpen, onClose }: InstallDialogProps) {
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Put Bondii on your phone</DialogTitle>
-          <DialogDescription>
+    <Popup open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <PopupContent>
+        <PopupHeader>
+          <PopupTitle>Put Bondii on your phone</PopupTitle>
+          <PopupDescription>
             It gets its own icon, opens like any other app, and can tell you about new messages.
-          </DialogDescription>
-        </DialogHeader>
-        {!install && <InstallSteps onIPhone={onIPhone} />}
-        {error && <FieldError>{error}</FieldError>}
-        <DialogFooter>
+          </PopupDescription>
+        </PopupHeader>
+        {(!install || error) && (
+          <PopupBody>
+            {!install && <InstallSteps onIPhone={onIPhone} />}
+            {error && <FieldError>{error}</FieldError>}
+          </PopupBody>
+        )}
+        <PopupFooter>
           <Button type="button" variant="outline" onClick={onClose}>
             {install ? "Not now" : "Close"}
           </Button>
           {install && (
             <Button type="button" disabled={isBusy} onClick={handleInstall}>Install</Button>
           )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </PopupFooter>
+      </PopupContent>
+    </Popup>
   )
 }

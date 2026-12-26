@@ -12,7 +12,7 @@ const listClassName = "flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxe
 export default function GuidelinesPage() {
   return (
     <div className="min-h-svh bg-black text-white">
-      <main className="mx-auto flex w-full max-w-md flex-col gap-8 px-6 pt-6 pb-16">
+      <main className="mx-auto flex w-full max-w-md flex-col gap-8 px-6 pt-safe-6 pb-16">
         <BackButton />
 
         <header className="flex flex-col gap-3">

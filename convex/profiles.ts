@@ -4,7 +4,7 @@ import { fail, findProfile, requireMember, requireUserId } from "./model/access"
 import { limitTo } from "./model/limits"
 import { allPhotoIds, claimPhoto, deletePhoto } from "./model/photos"
 import { ACCOUNT_CLOSED } from "../lib/account"
-import { isExplicit } from "../lib/chat-rules"
+import { isExplicit, isSuggestive } from "../lib/chat-rules"
 import { getDialCode } from "../lib/locations"
 import {
   MAX_PHOTOS,
@@ -26,7 +26,8 @@ const editableAnswers = {
 }
 
 function refuseExplicit(profile: { fullName: string; occupation: string; region: string }) {
-  if (isExplicit(`${profile.fullName} ${profile.occupation} ${profile.region}`)) {
+  const words = `${profile.fullName} ${profile.occupation} ${profile.region}`
+  if (isExplicit(words) || isSuggestive(words)) {
     fail("Your profile breaks our community guidelines. Change your name, work or region")
   }
 }

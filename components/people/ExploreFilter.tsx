@@ -2,16 +2,17 @@
 
 import { SlidersHorizontal } from "lucide-react"
 import { useId, useState } from "react"
-import { Button } from "@/components/ui/button"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+  Popup,
+  PopupBody,
+  PopupContent,
+  PopupDescription,
+  PopupFooter,
+  PopupHeader,
+  PopupTitle,
+  PopupTrigger,
+} from "@/components/popup/Popup"
+import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import {
   Select,
@@ -21,12 +22,12 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
-import { COUNTRIES } from "@/lib/locations"
+import { COUNTRIES, STATES_BY_COUNTRY } from "@/lib/locations"
 import { MINIMUM_AGE } from "@/lib/profile-rules"
 
 /** The slider's top end means "this age or older". */
 export const OLDEST = 70
-export const NO_FILTERS = { gender: "", country: "", ages: [MINIMUM_AGE, OLDEST] }
+export const NO_FILTERS = { gender: "", country: "", region: "", ages: [MINIMUM_AGE, OLDEST] }
 export type Filters = typeof NO_FILTERS
 
 const SHOW = [
@@ -34,7 +35,7 @@ const SHOW = [
   { id: "female", label: "Women" },
   { id: "male", label: "Men" },
 ]
-const ANYWHERE = "anywhere"
+const ANY = "any"
 
 interface ExploreFilterProps {
   filters: Filters
@@ -42,7 +43,6 @@ interface ExploreFilterProps {
 }
 
 export function ExploreFilter({ filters, onChange }: ExploreFilterProps) {
-  const id = useId()
   const [isOpen, setIsOpen] = useState(false)
   // Nothing changes behind the dialog until "Show people" is pressed.
   const [draft, setDraft] = useState(filters)
@@ -56,20 +56,21 @@ export function ExploreFilter({ filters, onChange }: ExploreFilterProps) {
     setIsOpen(false)
   }
   const [youngest, oldest] = draft.ages
+  const states = STATES_BY_COUNTRY[draft.country]
 
   return (
-    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
+    <Popup open={isOpen} onOpenChange={handleOpenChange}>
+      <PopupTrigger>
         <Button type="button" variant="secondary" size="icon-lg" aria-label="Filter people">
           <SlidersHorizontal className="size-5 rotate-90" />
         </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Filter people</DialogTitle>
-          <DialogDescription>Choose who you would like to see.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-6">
+      </PopupTrigger>
+      <PopupContent>
+        <PopupHeader>
+          <PopupTitle>Filter people</PopupTitle>
+          <PopupDescription>Choose who you would like to see.</PopupDescription>
+        </PopupHeader>
+        <PopupBody>
           <div role="group" aria-label="Show" className="flex gap-2">
             {SHOW.map((option) => (
               <Button
@@ -83,25 +84,24 @@ export function ExploreFilter({ filters, onChange }: ExploreFilterProps) {
               </Button>
             ))}
           </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={`${id}-country`}>Country</Label>
-            <Select
-              value={draft.country || ANYWHERE}
-              onValueChange={(value) =>
-                setDraft({ ...draft, country: value === ANYWHERE ? "" : value })
-              }
-            >
-              <SelectTrigger id={`${id}-country`} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ANYWHERE}>Anywhere</SelectItem>
-                {COUNTRIES.map(({ name }) => (
-                  <SelectItem key={name} value={name}>{name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <PlaceSelect
+            label="Country"
+            anyLabel="Anywhere"
+            options={COUNTRIES.map(({ name }) => name)}
+            value={draft.country}
+            onChange={(country) => setDraft({ ...draft, country, region: "" })}
+          />
+          {/* Other countries have no list to pick from, because members type their own region. */}
+          {(!draft.country || states) && (
+            <PlaceSelect
+              label="State"
+              anyLabel={draft.country ? "All states" : "Choose a country first"}
+              options={states ?? []}
+              value={draft.region}
+              onChange={(region) => setDraft({ ...draft, region })}
+              disabled={!states}
+            />
+          )}
           <div className="flex flex-col gap-3">
             <div className="flex justify-between gap-2">
               <span className="font-medium">Age</span>
@@ -110,6 +110,7 @@ export function ExploreFilter({ filters, onChange }: ExploreFilterProps) {
               </span>
             </div>
             <Slider
+              data-vaul-no-drag // Sliding an age shouldn't drag the whole pop-up
               aria-label="Age range"
               value={draft.ages}
               min={MINIMUM_AGE}
@@ -117,12 +118,47 @@ export function ExploreFilter({ filters, onChange }: ExploreFilterProps) {
               onValueChange={(ages) => setDraft({ ...draft, ages })}
             />
           </div>
-        </div>
-        <DialogFooter>
+        </PopupBody>
+        <PopupFooter>
           <Button type="button" variant="outline" onClick={() => apply(NO_FILTERS)}>Clear</Button>
           <Button type="button" onClick={() => apply(draft)}>Show people</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </PopupFooter>
+      </PopupContent>
+    </Popup>
+  )
+}
+
+interface PlaceSelectProps {
+  label: string
+  /** The first choice, which filters nothing out. */
+  anyLabel: string
+  options: string[]
+  value: string
+  onChange: (value: string) => void
+  disabled?: boolean
+}
+
+function PlaceSelect({ label, anyLabel, options, value, onChange, disabled }: PlaceSelectProps) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Select
+        value={value || ANY}
+        onValueChange={(next) => onChange(next === ANY ? "" : next)}
+        disabled={disabled}
+      >
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        {/* A list that stays put while a finger scrolls it. The default one grows, and taps miss. */}
+        <SelectContent position="popper">
+          <SelectItem value={ANY}>{anyLabel}</SelectItem>
+          {options.map((option) => (
+            <SelectItem key={option} value={option}>{option}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   )
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { isExplicit } from "./chat-rules"
+import { isExplicit, isSuggestive } from "./chat-rules"
 
 test.each([
   "send me nudes",
@@ -22,6 +22,36 @@ test.each([
   "Hancock and Dickson are coming",
   "a b c d e",
   "Nude shoes would match your dress",
+  "I live in Essex",
+  "I don't want to have sex before marriage",
+  "I'm not here for a one night stand",
+  "Let's hook up the speakers",
+  "Only fans of good music should come",
+  "I need to strip the paint. Sleep well!",
+  "My body aches, call me later",
+  "I grow 🍆 and tomatoes",
   "😀🙏🏾",
   "",
-])("lets through %s", (text) => expect(isExplicit(text)).toBe(false))
+])("lets through %s", (text) => {
+  expect(isExplicit(text)).toBe(false)
+  expect(isSuggestive(text)).toBe(false)
+})
+
+// Refused, but the account stays open.
+test.each([
+  "wanna have sex?",
+  "s.e.x tonight",
+  "send me a naughty pic",
+  "check my 0nlyfans",
+  "I want to sleep with you",
+  "netflix and chill at mine",
+  "w a n n a smash",
+  "I wan knack you",
+  "video call naked",
+  "make love to me",
+  "I am having konji",
+  "🍆🍑",
+])("holds back %s", (text) => {
+  expect(isExplicit(text)).toBe(false)
+  expect(isSuggestive(text)).toBe(true)
+})

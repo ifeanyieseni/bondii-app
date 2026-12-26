@@ -18,6 +18,7 @@ import type * as model_access from "../model/access.js";
 import type * as model_environment from "../model/environment.js";
 import type * as model_limits from "../model/limits.js";
 import type * as model_moderation from "../model/moderation.js";
+import type * as model_nearby from "../model/nearby.js";
 import type * as model_notify from "../model/notify.js";
 import type * as model_people from "../model/people.js";
 import type * as model_photos from "../model/photos.js";
@@ -49,6 +50,7 @@ declare const fullApi: ApiFromModules<{
   "model/environment": typeof model_environment;
   "model/limits": typeof model_limits;
   "model/moderation": typeof model_moderation;
+  "model/nearby": typeof model_nearby;
   "model/notify": typeof model_notify;
   "model/people": typeof model_people;
   "model/photos": typeof model_photos;

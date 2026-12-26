@@ -1,3 +1,4 @@
+import type { FunctionReturnType } from "convex/server"
 import { describe, expect, test } from "vitest"
 import { api, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
@@ -22,10 +23,21 @@ const bodies = async (person: Member, roomId: Id<"rooms">) =>
   (await person.query(api.chats.messages, { roomId, paginationOpts: FIRST_PAGE })).page.map(
     (message) => message.body
   )
-const explore = async (person: Member, filters = {}) =>
-  (await person.query(api.people.list, { paginationOpts: FIRST_PAGE, ...filters })).page.map(
-    (item) => item.name
-  )
+/** Everyone Explore would show, page after page, the way the app loads them. */
+async function explore(person: Member, filters = {}, numItems = FIRST_PAGE.numItems) {
+  const names: string[] = []
+  let cursor: string | null = null
+  for (let page = 0; page < 30; page++) {
+    const result: FunctionReturnType<typeof api.people.list> = await person.query(api.people.list, {
+      paginationOpts: { numItems, cursor },
+      ...filters,
+    })
+    names.push(...result.page.map((item) => item.name))
+    if (result.isDone) return names
+    cursor = result.continueCursor
+  }
+  throw new Error("Explore never ended")
+}
 
 describe("who can get in", () => {
   test("visitors and half-finished accounts reach nothing", async () => {
@@ -94,6 +106,51 @@ describe("finding people", () => {
     expect(await explore(ada)).toEqual(["Chi"])
     await ada.mutation(api.people.choose, { userId: benId, choice: "none" })
     expect(await explore(ada)).toEqual(["Chi", "Ben"])
+  })
+
+  test("your state comes first, then your country, then everyone else", async () => {
+    const ada = await member("ada@example.com", { fullName: "Ada Obi", region: "Lagos" })
+    const people = [
+      ["Lola", "Nigeria", "Lagos"],
+      ["Kofi", "Ghana", "Accra"],
+      ["Emeka", "Nigeria", "Enugu"],
+      ["Lanre", "Nigeria", "Lagos"],
+      ["Wanjiru", "Kenya", "Lagos"], // The same name in another country isn't near
+      ["Kunle", "Nigeria", "Kano"],
+    ]
+    for (const [name, country, region] of people) {
+      await member(`${name}@example.com`, { fullName: `${name} Test`, country, region })
+    }
+    const nearestFirst = ["Lanre", "Lola", "Kunle", "Emeka", "Wanjiru", "Kofi"]
+    for (const pageSize of [1, 2, 3, 20]) {
+      expect(await explore(ada, {}, pageSize)).toEqual(nearestFirst)
+    }
+    expect(await explore(ada, { country: "Nigeria" })).toEqual(nearestFirst.slice(0, 4))
+    expect(await explore(ada, { country: "Ghana" })).toEqual(["Kofi"])
+    expect(await explore(ada, { country: "Nigeria", region: "Lagos" })).toEqual(["Lanre", "Lola"])
+    expect(await explore(ada, { country: "Nigeria", region: "Enugu" })).toEqual(["Emeka"])
+    expect(await explore(ada, { country: "Nigeria", region: "Oyo" })).toEqual([])
+  })
+
+  test("moving to another state changes who comes first", async () => {
+    const { ada, adaId } = await pair()
+    await member("emeka@example.com", { fullName: "Emeka Test", region: "Enugu" })
+    await member("lola@example.com", { fullName: "Lola Test" })
+    expect(await explore(ada)).toEqual(["Lola", "Ben", "Emeka"])
+    await t.run(async (ctx) => {
+      const mine = await ctx.db.query("profiles").withIndex("by_user", (q) => q.eq("userId", adaId)).unique()
+      await ctx.db.patch("profiles", mine!._id, { region: "Enugu" })
+    })
+    expect(await explore(ada)).toEqual(["Emeka", "Lola", "Ben"])
+  })
+
+  test("refuses a state without its country, and a made-up place in the list", async () => {
+    const { ada } = await pair()
+    await expect(explore(ada, { region: "Lagos" })).rejects.toThrow("Choose a country first")
+    for (const cursor of ["nonsense", "9:x", "2!x"]) {
+      const paginationOpts = { numItems: 5, cursor }
+      await expect(ada.query(api.people.list, { paginationOpts })).rejects.toThrow("Start again")
+    }
   })
 
   test("a chat opens only when both like each other, and only one", async () => {
@@ -289,6 +346,17 @@ describe("staying safe", () => {
     await team.mutation(api.team.resolveReport, { reportId: saved._id })
     expect(await bodies(ada, roomId)).toEqual([])
     expect((await ada.query(api.chats.list))[0].preview).toBeNull()
+    expect(await team.query(api.team.reports)).toEqual([])
+  })
+
+  test("a suggestive message isn't delivered, and the account stays open", async () => {
+    const { ada, ben, roomId } = await matched()
+    await expect(
+      ben.mutation(api.chats.send, { roomId, body: "Netflix and chill at mine?" })
+    ).rejects.toThrow("Not sent")
+    expect((await ada.query(api.chats.list))[0].preview).toBeNull()
+    expect(await ben.mutation(api.chats.send, { roomId, body: "Coffee after church?" })).toBe("sent")
+    const team = await teamMember()
     expect(await team.query(api.team.reports)).toEqual([])
   })
 

@@ -230,7 +230,7 @@ function SelectField({ control, name, label, options, placeholder, onChanged }: 
             <SelectTrigger ref={field.ref} id={name} aria-invalid={fieldState.invalid} className="w-full">
               <SelectValue placeholder={placeholder} />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent position="popper">
               {options.map((option) => (
                 <SelectItem key={option.id} value={option.id}>{option.label}</SelectItem>
               ))}

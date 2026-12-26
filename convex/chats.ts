@@ -9,7 +9,7 @@ import { notify } from "./model/notify"
 import { findVisible, likeEachOther } from "./model/people"
 import { mainPhotoUrl } from "./model/photos"
 import { findMyRoom } from "./model/rooms"
-import { isExplicit, MAX_MESSAGE_LENGTH } from "../lib/chat-rules"
+import { isExplicit, isSuggestive, MAX_MESSAGE_LENGTH } from "../lib/chat-rules"
 import { firstName } from "../lib/people"
 
 const MOST_CHATS = 200
@@ -203,6 +203,9 @@ export const send = mutation({
       await notify(ctx, { kind: "report" })
       await closeAccount(ctx, me.userId, "Sexual content in a message")
       return "closed"
+    }
+    if (isSuggestive(body)) {
+      fail("Not sent. Bondii is no place for sexual talk, so please say it another way")
     }
 
     const messageId = await ctx.db.insert("messages", { roomId: room._id, userId: me.userId, body })

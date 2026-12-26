@@ -32,6 +32,8 @@ export default defineSchema({
     closed: v.optional(v.object({ at: v.number(), reason: v.string() })),
   })
     .index("by_user", ["userId"])
+    .index("by_country", ["country"]) // The newest first in a whole country, which the next one can't give
+    .index("by_country_and_region", ["country", "region"])
     .index("by_closed_at", ["closed.at"]),
 
   // Which member a stored photo belongs to, so nobody can claim another's.

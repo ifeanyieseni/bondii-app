@@ -3,12 +3,14 @@ import { v } from "convex/values"
 import { mutation, query } from "./_generated/server"
 import { fail, requireMember } from "./model/access"
 import { limitTo } from "./model/limits"
+import { pageOfNearest } from "./model/nearby"
 import { findChoice, findVisible, likeEachOther, personCard, toCard } from "./model/people"
 import { findDirectRoom, openDirectRoom } from "./model/rooms"
 import { ageOn } from "../lib/people"
 
 /**
- * Members to meet, newest first. Leaves out you, anyone you already answered,
+ * Members to meet: your state first, then your country, then everyone else, and the
+ * newest first in each. Leaves out you, anyone you already answered,
  * anyone blocked, and anyone whose photos are still being checked, so a page can come back short or even empty before the end.
  */
 export const list = query({
@@ -16,19 +18,19 @@ export const list = query({
     paginationOpts: paginationOptsValidator,
     gender: v.optional(v.string()),
     country: v.optional(v.string()),
+    region: v.optional(v.string()), // Only together with its country
     minAge: v.optional(v.number()),
     maxAge: v.optional(v.number()),
   },
   returns: paginationResultValidator(personCard),
-  handler: async (ctx, { paginationOpts, gender, country, minAge, maxAge }) => {
+  handler: async (ctx, { paginationOpts, gender, country, region, minAge, maxAge }) => {
     const me = await requireMember(ctx)
-    const result = await ctx.db.query("profiles").order("desc").paginate(paginationOpts)
+    const result = await pageOfNearest(ctx, me, { country, region }, paginationOpts)
     const page = []
     for (const profile of result.page) {
       if (profile.userId === me.userId) continue
       if (profile.photoIds.length === 0) continue // No approved photo yet
       if (gender !== undefined && profile.gender !== gender) continue
-      if (country !== undefined && profile.country !== country) continue
       const age = ageOn(profile.birthDate, Date.now())
       if (age < (minAge ?? 0) || age > (maxAge ?? Infinity)) continue
       if ((await findChoice(ctx, me.userId, profile.userId)) !== null) continue

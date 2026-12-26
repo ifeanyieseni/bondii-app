@@ -13,7 +13,7 @@ export default async function Page() {
 
   return (
     <main className="min-h-svh bg-black text-foreground">
-      <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 pt-4 pb-16">
+      <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 pt-safe-4 pb-16">
         <header className="flex items-center gap-4">
           <BackButton fallbackHref="/dashboard" />
           <h1 className="text-lg font-semibold tracking-tight">Team page</h1>

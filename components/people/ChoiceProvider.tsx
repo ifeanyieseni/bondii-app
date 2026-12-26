@@ -5,15 +5,15 @@ import Link from "next/link"
 import { createContext, useContext, useMemo, useState } from "react"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
-import { Button } from "@/components/ui/button"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+  Popup,
+  PopupContent,
+  PopupDescription,
+  PopupFooter,
+  PopupHeader,
+  PopupTitle,
+} from "@/components/popup/Popup"
+import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/lib/error-message"
 
 interface Person {
@@ -60,17 +60,17 @@ export function ChoiceProvider({ children }: { children: React.ReactNode }) {
   return (
     <ChoiceContext value={choose}>
       {children}
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
+      <Popup open={isOpen} onOpenChange={setIsOpen}>
+        <PopupContent>
+          <PopupHeader>
+            <PopupTitle>
               {match ? `You and ${match.name} like each other` : "That didn't go through"}
-            </DialogTitle>
-            <DialogDescription>
+            </PopupTitle>
+            <PopupDescription>
               {match ? "You can chat now." : outcome && "error" in outcome && outcome.error}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
+            </PopupDescription>
+          </PopupHeader>
+          <PopupFooter>
             <Button type="button" variant="outline" onClick={() => setIsOpen(false)}>
               {match ? "Later" : "Close"}
             </Button>
@@ -81,9 +81,9 @@ export function ChoiceProvider({ children }: { children: React.ReactNode }) {
                 </Link>
               </Button>
             )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </PopupFooter>
+        </PopupContent>
+      </Popup>
     </ChoiceContext>
   )
 }

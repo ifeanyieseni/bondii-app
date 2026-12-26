@@ -9,16 +9,17 @@ import { useState } from "react"
 import { api } from "@/convex/_generated/api"
 import { PersonAvatar } from "@/components/people/PersonPhoto"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet"
+  Popup,
+  PopupBody,
+  PopupClose,
+  PopupContent,
+  PopupDescription,
+  PopupHeader,
+  PopupTitle,
+  PopupTrigger,
+} from "@/components/popup/Popup"
+import { Button } from "@/components/ui/button"
 
 export function DashboardSidebar() {
   const router = useRouter()
@@ -47,45 +48,47 @@ export function DashboardSidebar() {
   ]
 
   return (
-    <Sheet>
-      <SheetTrigger asChild>
+    <Popup wide="side">
+      <PopupTrigger>
         <Button type="button" variant="secondary" size="icon-lg" aria-label="Open menu">
           <Menu className="size-5" />
         </Button>
-      </SheetTrigger>
-      <SheetContent side="left">
-        <SheetHeader>
+      </PopupTrigger>
+      <PopupContent>
+        <PopupHeader>
           <div className="flex min-w-0 items-center gap-3">
             <PersonAvatar url={user?.photoUrl ?? null} />
-            <SheetTitle className="truncate">{user?.name ?? "Your profile"}</SheetTitle>
+            <PopupTitle className="truncate">{user?.name ?? "Your profile"}</PopupTitle>
           </div>
-          <SheetDescription className="sr-only">Your profile, safety and sign out</SheetDescription>
-        </SheetHeader>
-        <nav aria-label="Account" className="flex flex-col gap-1 px-3">
-          {links.map(({ icon: Icon, label, href, count = 0 }) => (
-            <Button asChild key={label} variant="ghost" size="lg" className="justify-start">
-              <SheetClose asChild>
-                <Link href={href}>
-                  <Icon aria-hidden />
-                  {label}
-                  {count > 0 && <Badge className="ml-auto tabular-nums">{count}</Badge>}
-                </Link>
-              </SheetClose>
+          <PopupDescription className="sr-only">Your profile, safety and sign out</PopupDescription>
+        </PopupHeader>
+        <PopupBody>
+          <nav aria-label="Account" className="flex flex-col gap-1">
+            {links.map(({ icon: Icon, label, href, count = 0 }) => (
+              <PopupClose key={label}>
+                <Button asChild variant="ghost" size="lg" className="justify-start">
+                  <Link href={href}>
+                    <Icon aria-hidden />
+                    {label}
+                    {count > 0 && <Badge className="ml-auto tabular-nums">{count}</Badge>}
+                  </Link>
+                </Button>
+              </PopupClose>
+            ))}
+            <Button
+              type="button"
+              variant="ghost"
+              size="lg"
+              className="justify-start"
+              onClick={handleSignOut}
+              disabled={isSigningOut}
+            >
+              <LogOut aria-hidden />
+              {isSigningOut ? "Signing out…" : "Sign out"}
             </Button>
-          ))}
-          <Button
-            type="button"
-            variant="ghost"
-            size="lg"
-            className="justify-start"
-            onClick={handleSignOut}
-            disabled={isSigningOut}
-          >
-            <LogOut aria-hidden />
-            {isSigningOut ? "Signing out…" : "Sign out"}
-          </Button>
-        </nav>
-      </SheetContent>
-    </Sheet>
+          </nav>
+        </PopupBody>
+      </PopupContent>
+    </Popup>
   )
 }

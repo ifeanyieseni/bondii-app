@@ -44,7 +44,7 @@ export function ForgotPassword() {
   }
 
   return (
-    <main className="flex min-h-svh flex-col gap-8 px-6 pt-6 pb-16 text-white">
+    <main className="flex min-h-svh flex-col gap-8 px-6 pt-safe-6 pb-16 text-white">
       <BackButton fallbackHref="/login" />
       {sentTo !== null ? (
         <CheckEmail

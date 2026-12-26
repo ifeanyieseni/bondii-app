@@ -17,6 +17,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
+import { STATES_BY_COUNTRY } from "@/lib/locations"
 import { revealClassName } from "@/lib/motion"
 import { MINIMUM_AGE } from "@/lib/profile-rules"
 import { useMemberPages } from "@/lib/use-member-query"
@@ -33,17 +34,21 @@ export function ExploreScreen() {
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
+  const country = params.get("country") ?? ""
+  const region = params.get("state") ?? ""
   // Kept in the address, so coming back from a profile keeps the filter.
   const filters: Filters = {
     gender: params.get("show") ?? "",
-    country: params.get("country") ?? "",
+    country,
+    region: STATES_BY_COUNTRY[country]?.includes(region) ? region : "",
     ages: [ageFrom(params.get("from"), MINIMUM_AGE), ageFrom(params.get("to"), OLDEST)],
   }
   const [minAge, maxAge] = filters.ages
-  const handleFilter = ({ gender, country, ages }: Filters) => {
+  const handleFilter = ({ gender, country, region, ages }: Filters) => {
     const next = new URLSearchParams()
     if (gender) next.set("show", gender)
     if (country) next.set("country", country)
+    if (region) next.set("state", region)
     if (ages[0] !== MINIMUM_AGE) next.set("from", String(ages[0]))
     if (ages[1] !== OLDEST) next.set("to", String(ages[1]))
     router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false })
@@ -57,11 +62,13 @@ export function ExploreScreen() {
       />
       <main className="px-6 pt-4 pb-32 text-foreground">
         <PeopleGrid
+          key={params.toString()} // A new filter starts from the first page again
           isFiltered={params.size > 0}
           onClear={() => handleFilter(NO_FILTERS)}
           args={{
             gender: filters.gender || undefined,
             country: filters.country || undefined,
+            region: filters.region || undefined,
             minAge,
             maxAge: maxAge === OLDEST ? undefined : maxAge,
           }}
@@ -72,7 +79,7 @@ export function ExploreScreen() {
 }
 
 interface PeopleGridProps {
-  args: { gender?: string; country?: string; minAge: number; maxAge?: number }
+  args: { gender?: string; country?: string; region?: string; minAge: number; maxAge?: number }
   isFiltered: boolean
   onClear: () => void
 }
@@ -103,7 +110,7 @@ function PeopleGrid({ args, isFiltered, onClear }: PeopleGridProps) {
           <EmptyTitle>{isFiltered ? "Nobody fits that filter" : "You've seen everyone"}</EmptyTitle>
           <EmptyDescription>
             {isFiltered
-              ? "Try a wider age range or another country."
+              ? "Try a wider age range, another state or another country."
               : "New people appear here as they join. Communities are a good place to meet meanwhile."}
           </EmptyDescription>
         </EmptyHeader>

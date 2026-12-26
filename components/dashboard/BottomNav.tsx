@@ -45,7 +45,7 @@ export function BottomNav() {
             key={href}
             href={href}
             aria-label={badge > 0 ? `${label}, ${badge} unread` : label}
-            className="relative p-2.5 text-white/60 transition-colors hover:text-white"
+            className="relative p-2.5 text-white/60 transition-colors hover:text-white active:text-white"
           >
             <Icon aria-hidden className="size-6" />
             {badge > 0 && (

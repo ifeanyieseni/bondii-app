@@ -31,7 +31,7 @@ export function PersonDetails({ id }: { id: string }) {
 
   if (person === undefined) {
     return (
-      <main role="status" className="flex flex-col gap-4 px-6 py-4">
+      <main role="status" className="flex flex-col gap-4 px-6 pt-safe-4 pb-4">
         <span className="sr-only">Loading this profile</span>
         <Skeleton className="size-10 rounded-full" />
         <Skeleton className="aspect-[4/5] rounded-2xl" />
@@ -43,7 +43,7 @@ export function PersonDetails({ id }: { id: string }) {
 
   if (person === null) {
     return (
-      <main className="flex flex-col gap-4 px-6 py-4 text-foreground">
+      <main className="flex flex-col gap-4 px-6 pt-safe-4 pb-4 text-foreground">
         <BackButton fallbackHref="/explore" />
         <Empty>
           <EmptyHeader>

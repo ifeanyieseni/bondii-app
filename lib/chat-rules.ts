@@ -35,14 +35,46 @@ const EXPLICIT = [
   "(have|having) sex (with|wit) (me|you|u)",
   "(lets|let us) have sex",
 ]
-const EXPLICIT_PATTERN = new RegExp(`\\b(${EXPLICIT.join("|")})\\b`)
+
+// Suggestive, or explicit but possibly innocent. These are stopped before anyone sees them, and
+// nobody loses an account. "One night stand" is left out: people say they don't want one.
+const SUGGESTIVE = [
+  "sex (tonight|now|with (me|you|u))",
+  "(wanna|can we|we should) have sex",
+  "naughty (pic|pics|photo|photos|picture|pictures|video|videos)",
+  "onlyfans",
+  "my only fans",
+  "sleep with (me|you|u)",
+  "netflix (and|n) chill",
+  "(wanna|want to) (smash|shag)",
+  "knack (me|you|u)",
+  "call (me )?naked",
+  "naked (video )?call",
+  "strip for (me|you|u)",
+  "make love (to|with) (me|you|u)",
+  "show me (your|ur) body",
+  "olosho",
+  "konji",
+  "kpansh",
+]
+const toPattern = (phrases: string[]) => new RegExp(`\\b(${phrases.join("|")})\\b`)
+const EXPLICIT_PATTERN = toPattern(EXPLICIT)
+const SUGGESTIVE_PATTERN = toPattern(SUGGESTIVE)
+const SUGGESTIVE_EMOJI = /🍆[^]*(🍑|💦)|(🍑|💦)[^]*🍆/u
 
 const LOOKALIKES: Record<string, string> = {
   "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", $: "s", "!": "i",
 }
 
-/** Catches explicit messages, including common ways of disguising the spelling. */
-export function isExplicit(text: string) {
+/** Explicit without a doubt. Sending it closes the account. */
+export const isExplicit = (text: string) => contains(text, EXPLICIT_PATTERN)
+
+/** Not for Bondii, but no reason to close an account. It can't be sent or put on a profile. */
+export const isSuggestive = (text: string) =>
+  SUGGESTIVE_EMOJI.test(text) || contains(text, SUGGESTIVE_PATTERN)
+
+/** Also sees through common ways of disguising the spelling. */
+function contains(text: string, pattern: RegExp) {
   const plain = text
     .normalize("NFKD")
     .replace(/[\u0300-\u036f\u200b-\u200f\ufeff'’]/g, "")
@@ -54,9 +86,9 @@ export function isExplicit(text: string) {
     const joined = words.replace(/\b(?:[a-z] ){2,}[a-z]\b/g, (run) => run.replaceAll(" ", ""))
     return [words, joined].some(
       (candidate) =>
-        EXPLICIT_PATTERN.test(candidate) ||
+        pattern.test(candidate) ||
         // "nuuudes": three or more of a letter becomes one.
-        EXPLICIT_PATTERN.test(candidate.replace(/([a-z])\1{2,}/g, "$1"))
+        pattern.test(candidate.replace(/([a-z])\1{2,}/g, "$1"))
     )
   })
 }

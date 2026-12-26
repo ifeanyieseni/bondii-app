@@ -30,7 +30,7 @@ export function ChatRoom({ id }: { id: string }) {
 
   if (room === undefined) {
     return (
-      <main role="status" className="flex h-dvh flex-col gap-6 px-6 py-4">
+      <main role="status" className="flex h-dvh flex-col gap-6 px-6 pt-safe-4 pb-4">
         <span className="sr-only">Loading this chat</span>
         <div className="flex items-center gap-3">
           <Skeleton className="size-10 rounded-full" />
@@ -44,7 +44,7 @@ export function ChatRoom({ id }: { id: string }) {
 
   if (room === null) {
     return (
-      <main className="flex min-h-dvh flex-col gap-4 px-6 py-4 text-foreground">
+      <main className="flex min-h-dvh flex-col gap-4 px-6 pt-safe-4 pb-4 text-foreground">
         <BackButton fallbackHref="/chats" />
         <Empty>
           <EmptyHeader>

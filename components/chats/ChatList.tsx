@@ -123,7 +123,7 @@ export function ChatList() {
             <li key={chat.roomId}>
               <Link
                 href={`/chats/${chat.roomId}`}
-                className="-mx-2 flex items-center gap-3 rounded-xl p-2 transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-brand-gold"
+                className="-mx-2 flex items-center gap-3 rounded-xl p-2 transition-colors outline-none hover:bg-muted active:bg-muted focus-visible:ring-2 focus-visible:ring-brand-gold"
               >
                 <RoomAvatar room={chat} />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
