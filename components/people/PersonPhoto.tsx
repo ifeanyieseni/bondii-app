@@ -33,10 +33,10 @@ export function PersonPhoto({ url, alt, sizes, isPrivate = false }: PersonPhotoP
 }
 
 /** A small round photo. The name is always written next to it, so it stays silent. */
-export function PersonAvatar({ url, className }: { url: string | null; className?: string }) {
+export function PersonAvatar({ url, className, isPrivate }: Pick<PersonPhotoProps, "url" | "isPrivate"> & { className?: string }) {
   return (
     <span className={cn("relative block size-10 shrink-0 overflow-hidden rounded-full", className)}>
-      <PersonPhoto url={url} alt="" sizes="56px" />
+      <PersonPhoto url={url} alt="" sizes="56px" isPrivate={isPrivate} />
     </span>
   )
 }

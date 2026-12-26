@@ -2,7 +2,7 @@
 
 import { useAuthActions } from "@convex-dev/auth/react"
 import { useQuery } from "convex/react"
-import { Ban, Bell, LogOut, Menu, Pencil, ShieldCheck, User, UsersRound, type LucideIcon } from "lucide-react"
+import { Ban, Bell, LogOut, Pencil, ShieldCheck, User, UsersRound, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -20,6 +20,7 @@ import {
   PopupTrigger,
 } from "@/components/popup/Popup"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 
 export function DashboardSidebar() {
   const router = useRouter()
@@ -47,17 +48,20 @@ export function DashboardSidebar() {
     ...(user?.isTeam ? [{ icon: UsersRound, label: "Team page", href: "/team", count: waiting }] : []),
   ]
 
+  // It may still be waiting for approval.
+  const photo = <PersonAvatar url={user?.photoUrl ?? null} isPrivate />
+
   return (
     <Popup wide="side">
       <PopupTrigger>
         <Button type="button" variant="secondary" size="icon-lg" aria-label="Open menu">
-          <Menu className="size-5" />
+          {user === undefined ? <Skeleton className="size-10 rounded-full" /> : photo}
         </Button>
       </PopupTrigger>
       <PopupContent>
         <PopupHeader>
           <div className="flex min-w-0 items-center gap-3">
-            <PersonAvatar url={user?.photoUrl ?? null} />
+            {photo}
             <PopupTitle className="truncate">{user?.name ?? "Your profile"}</PopupTitle>
           </div>
           <PopupDescription className="sr-only">Your profile, safety and sign out</PopupDescription>
