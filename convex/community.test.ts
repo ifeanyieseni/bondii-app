@@ -1,11 +1,9 @@
-import { getAuthUserId } from "@convex-dev/auth/server"
 import { describe, expect, test } from "vitest"
 import { api, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
-import { addPhoto, answers, FIRST_PAGE, member, signUp, t } from "../tests/app"
+import { addPhoto, answers, FIRST_PAGE, idOf, member, signUp, t, teamMember } from "../tests/app"
 
 type Member = Awaited<ReturnType<typeof member>>
-const idOf = async (person: Member) => (await person.run((ctx) => getAuthUserId(ctx)))!
 
 async function pair() {
   const ada = await member("ada@example.com", { fullName: "Ada Obi" })
@@ -59,6 +57,9 @@ describe("who can get in", () => {
         () => person.mutation(api.safety.unblock, { userId }),
         () => person.query(api.safety.blocked),
         () => person.mutation(api.safety.report, { userId, reason: "other", details: "" }),
+        () => person.query(api.profiles.mine),
+        () => person.query(api.accounts.confirmsWithPassword),
+        () => person.mutation(api.accounts.remove, { confirmation: "x" }),
       ]) {
         await expect(attempt()).rejects.toThrow(message)
       }
@@ -250,12 +251,21 @@ describe("staying safe", () => {
     await expect(ben.mutation(api.profiles.createUploadUrl)).rejects.toThrow("account is closed")
     expect(await ada.query(api.chats.list)).toEqual([])
     expect(await ada.query(api.people.get, { id: benId })).toBeNull()
-    expect(await t.query(internal.moderation.openReports)).toMatchObject([
-      { reportedName: "Ben Eze", reason: "sexual", message: { body: "send nudes" } },
+    const team = await teamMember()
+    expect(await team.query(api.team.reports)).toMatchObject([
+      {
+        person: { name: "Ben Eze", isClosed: true },
+        reason: "Sexual content",
+        reporterName: "Bondii's word check",
+        message: { body: "send nudes", canRemove: false },
+      },
+    ])
+    expect(await team.query(api.team.closedAccounts)).toMatchObject([
+      { userId: benId, reason: "Sexual content in a message" },
     ])
     await expect(signUp("ben@example.com")).rejects.toThrow("EMAIL_TAKEN")
 
-    await t.mutation(internal.moderation.reopenAccount, { userId: benId })
+    await team.mutation(api.team.reopenAccount, { userId: benId })
     expect(await bodies(ada, roomId)).toEqual(["Hi"])
   })
 
@@ -271,14 +281,15 @@ describe("staying safe", () => {
       ada.mutation(api.safety.report, { ...report, userId: await idOf(nosy) })
     ).rejects.toThrow("isn't available")
     await ada.mutation(api.safety.report, report)
-    const [saved] = await t.query(internal.moderation.openReports)
+    const team = await teamMember()
+    const [saved] = await team.query(api.team.reports)
     expect(saved).toMatchObject({ details: "Twice", reporterName: "Ada Obi", message: { body: "Send me airtime" } })
 
-    await t.mutation(internal.moderation.removeMessage, { messageId })
-    await t.mutation(internal.moderation.resolveReport, { reportId: saved._id })
+    await team.mutation(api.team.removeReportedMessage, { reportId: saved._id })
+    await team.mutation(api.team.resolveReport, { reportId: saved._id })
     expect(await bodies(ada, roomId)).toEqual([])
     expect((await ada.query(api.chats.list))[0].preview).toBeNull()
-    expect(await t.query(internal.moderation.openReports)).toEqual([])
+    expect(await team.query(api.team.reports)).toEqual([])
   })
 
   test("a profile can't carry explicit words", async () => {

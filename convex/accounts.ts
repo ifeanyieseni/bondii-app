@@ -1,0 +1,139 @@
+import { v } from "convex/values"
+import { components, internal } from "./_generated/api"
+import type { Doc, Id } from "./_generated/dataModel"
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
+import { requireMember } from "./model/access"
+import { allPhotoIds, deletePhoto } from "./model/photos"
+import { DELETE_WORD } from "../lib/account"
+
+const BATCH = 100
+
+/** Someone who only ever used Google has no password to confirm with. */
+async function hasPassword(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
+  const emails = await ctx.runQuery(components.authEmail.verifiedEmails.getEmails, { userId })
+  return emails.length > 0
+}
+
+export const confirmsWithPassword = query({
+  args: {},
+  returns: v.boolean(),
+  handler: async (ctx) => await hasPassword(ctx, (await requireMember(ctx)).userId),
+})
+
+/**
+ * Deletes your account for good. The profile, photos, sign-in and sessions go
+ * right away. Messages, likes and memberships follow in the background, and
+ * nobody can see them meanwhile, because every screen needs the profile.
+ *
+ * A wrong password is returned, not thrown, so that the attempt still counts.
+ */
+export const remove = mutation({
+  args: { confirmation: v.string() },
+  returns: v.union(v.literal("deleted"), v.literal("wrong"), v.literal("too_many")),
+  handler: async (ctx, { confirmation }) => {
+    const me = await requireMember(ctx)
+    const { userId } = me
+    if (await hasPassword(ctx, userId)) {
+      const checked = await ctx.runMutation(components.authPassword.public.verifyPassword, {
+        userId,
+        password: confirmation,
+      })
+      if (!checked.success) return checked.userError.error === "RATE_LIMITED" ? "too_many" : "wrong"
+    } else if (confirmation.trim().toUpperCase() !== DELETE_WORD) {
+      return "wrong"
+    }
+
+    for (const photoId of allPhotoIds(me)) await deletePhoto(ctx, photoId)
+    await ctx.db.delete("profiles", me._id)
+    const team = await ctx.db
+      .query("team")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .unique()
+    if (team !== null) await ctx.db.delete("team", team._id)
+
+    // Without these the password that is left belongs to nobody and opens nothing.
+    // The library has no way to delete it.
+    await ctx.runMutation(components.authEmail.verifiedEmails.deleteUser, { userId })
+    await ctx.runMutation(components.authGoogle.provider.deleteUser, { userId })
+    const sessions = await ctx.runQuery(components.auth.public.listSessions, { userId })
+    await ctx.runMutation(components.auth.public.revokeSessions, {
+      sessionIds: sessions.map(({ sessionId }) => sessionId),
+    })
+    await ctx.db.delete("users", userId)
+    await ctx.scheduler.runAfter(0, internal.accounts.eraseRest, { userId })
+    return "deleted"
+  },
+})
+
+/** Clears what a deleted person left behind, a batch at a time, until nothing is left. */
+export const eraseRest = internalMutation({
+  args: { userId: v.id("users") },
+  returns: v.null(),
+  handler: async (ctx, { userId }) => {
+    const rows = [
+      ...(await ctx.db
+        .query("choices")
+        .withIndex("by_from_and_to", (q) => q.eq("fromId", userId))
+        .take(BATCH)),
+      ...(await ctx.db
+        .query("choices")
+        .withIndex("by_to_and_choice", (q) => q.eq("toId", userId))
+        .take(BATCH)),
+      ...(await ctx.db
+        .query("blocks")
+        .withIndex("by_blocker_and_blocked", (q) => q.eq("blockerId", userId))
+        .take(BATCH)),
+      ...(await ctx.db
+        .query("blocks")
+        .withIndex("by_blocked", (q) => q.eq("blockedId", userId))
+        .take(BATCH)),
+    ]
+    for (const row of rows) await ctx.db.delete(row._id)
+
+    const messages = await ctx.db
+      .query("messages")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .take(BATCH)
+    for (const message of messages) {
+      await ctx.db.delete("messages", message._id)
+      const room = await ctx.db.get("rooms", message.roomId)
+      if (room?.lastMessage?.messageId === message._id) {
+        await ctx.db.patch("rooms", room._id, { lastMessage: undefined })
+      }
+    }
+
+    const membership = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first()
+    if (membership !== null) await leaveRoom(ctx, membership)
+
+    if (rows.length > 0 || messages.length > 0 || membership !== null) {
+      await ctx.scheduler.runAfter(0, internal.accounts.eraseRest, { userId })
+    }
+    return null
+  },
+})
+
+/** A community carries on without them. A one-to-one chat goes, both sides of it. */
+async function leaveRoom(ctx: MutationCtx, membership: Doc<"roomMembers">) {
+  const { roomId } = membership
+  const room = await ctx.db.get("rooms", roomId)
+  if (room?.kind === "direct") {
+    const messages = await ctx.db
+      .query("messages")
+      .withIndex("by_room", (q) => q.eq("roomId", roomId))
+      .take(BATCH)
+    for (const message of messages) await ctx.db.delete("messages", message._id)
+    if (messages.length === BATCH) return // The next run carries on here.
+    const pair = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_room_and_user", (q) => q.eq("roomId", roomId))
+      .take(2)
+    for (const { _id } of pair) await ctx.db.delete("roomMembers", _id)
+    await ctx.db.delete("rooms", roomId)
+    return
+  }
+  await ctx.db.delete("roomMembers", membership._id)
+  if (room !== null) await ctx.db.patch("rooms", roomId, { memberCount: room.memberCount - 1 })
+}

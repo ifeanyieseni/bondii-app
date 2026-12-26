@@ -167,7 +167,7 @@ describe("profiles", () => {
       phone: "+2348012345678",
       interests: ["Cooking", "Chess"],
     })
-    expect(Object.keys((await ada.query(api.users.me))!).sort()).toEqual(["isClosed", "name", "photoUrl", "userId"])
+    expect(Object.keys((await ada.query(api.users.me))!).sort()).toEqual(["isClosed", "isTeam", "name", "photoUrl", "userId"])
   })
 
   test.each([

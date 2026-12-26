@@ -3,6 +3,7 @@ import type { Doc, Id } from "../_generated/dataModel"
 import type { MutationCtx, QueryCtx } from "../_generated/server"
 import { ageOn, firstName } from "../../lib/people"
 import { findProfile } from "./access"
+import { mainPhotoUrl } from "./photos"
 
 type Ctx = QueryCtx | MutationCtx
 
@@ -22,7 +23,7 @@ export async function toCard(ctx: Ctx, profile: Doc<"profiles">): Promise<Infer<
     name: firstName(profile.fullName),
     age: ageOn(profile.birthDate, Date.now()),
     area: `${profile.region}, ${profile.country}`,
-    photoUrl: await ctx.storage.getUrl(profile.photoIds[0]),
+    photoUrl: await mainPhotoUrl(ctx, profile),
     interests: profile.interests,
   }
 }

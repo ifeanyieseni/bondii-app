@@ -6,6 +6,7 @@ import { registerPassword } from "@convex-dev/auth/components/password/test"
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
 import { convexTest } from "convex-test"
 import { afterEach, beforeEach, vi } from "vitest"
+import { getAuthUserId } from "@convex-dev/auth/server"
 import { api } from "../convex/_generated/api"
 import schema from "../convex/schema"
 
@@ -85,9 +86,48 @@ export const addPhoto = (type = "image/jpeg") =>
     return id
   })
 
-/** Someone signed in with a finished profile. */
-export async function member(email: string, changes: Partial<typeof answers> = {}) {
+/** Someone signed in with a finished profile, whose photo is still waiting. */
+export async function newMember(email: string, changes: Partial<typeof answers> = {}) {
   const person = await signUp(email)
   await person.mutation(api.profiles.complete, { ...answers, ...changes, photoIds: [await addPhoto()] })
+  return person
+}
+
+export const idOf = async (person: Awaited<ReturnType<typeof signUp>>) =>
+  (await person.run((ctx) => getAuthUserId(ctx)))!
+
+/** Someone on the team, with their own photo approved. */
+export async function teamMember(email = "team@example.com") {
+  const person = await newMember(email, { fullName: "Tolu Team" })
+  const userId = await idOf(person)
+  await t.run((ctx) => ctx.db.insert("team", { userId }))
+  await approveAll(person)
+  return person
+}
+
+export async function approveAll(team: Awaited<ReturnType<typeof signUp>>) {
+  for (const { storageId } of await team.query(api.team.photos)) {
+    await team.mutation(api.team.approvePhoto, { storageId })
+  }
+}
+
+/** Someone signed in with a finished profile and an approved photo. */
+export async function member(email: string, changes: Partial<typeof answers> = {}) {
+  const person = await newMember(email, changes)
+  const userId = await idOf(person)
+  await t.run(async (ctx) => {
+    const profile = (await ctx.db
+      .query("profiles")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .unique())!
+    await ctx.db.patch(profile._id, { photoIds: profile.pendingPhotoIds!, pendingPhotoIds: [] })
+    for (const storageId of profile.pendingPhotoIds!) {
+      const photo = (await ctx.db
+        .query("photoOwners")
+        .withIndex("by_storage", (q) => q.eq("storageId", storageId))
+        .unique())!
+      await ctx.db.patch(photo._id, { status: "approved" })
+    }
+  })
   return person
 }

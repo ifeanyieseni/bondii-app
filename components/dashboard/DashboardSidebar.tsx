@@ -2,12 +2,13 @@
 
 import { useAuthActions } from "@convex-dev/auth/react"
 import { useQuery } from "convex/react"
-import { Ban, LogOut, Menu, ShieldCheck, User } from "lucide-react"
+import { Ban, LogOut, Menu, Pencil, ShieldCheck, User, UsersRound, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { api } from "@/convex/_generated/api"
 import { PersonAvatar } from "@/components/people/PersonPhoto"
+import { Badge } from "@/components/ui/badge"
 import { CircularIconButton } from "@/components/ui/circular-icon-button"
 import {
   Sheet,
@@ -37,10 +38,14 @@ export function DashboardSidebar() {
     }
   }
 
-  const links = [
+  const queue = useQuery(api.team.waiting, user?.isTeam ? {} : "skip")
+  const waiting = queue ? queue.photos + queue.reports : 0
+  const links: { icon: LucideIcon; label: string; href: string; count?: number }[] = [
     { icon: User, label: "My profile", href: user ? `/people/${user.userId}` : "/dashboard" },
+    { icon: Pencil, label: "Edit profile", href: "/profile" },
     { icon: Ban, label: "Blocked people", href: "/blocked" },
     { icon: ShieldCheck, label: "Community guidelines", href: "/guidelines" },
+    ...(user?.isTeam ? [{ icon: UsersRound, label: "Team page", href: "/team", count: waiting }] : []),
   ]
 
   return (
@@ -57,11 +62,12 @@ export function DashboardSidebar() {
           <SheetDescription className="sr-only">Your profile, safety and sign out</SheetDescription>
         </SheetHeader>
         <nav aria-label="Account" className="flex flex-col gap-1 px-3">
-          {links.map(({ icon: Icon, label, href }) => (
+          {links.map(({ icon: Icon, label, href, count = 0 }) => (
             <SheetClose asChild key={label}>
               <Link href={href} className={itemClassName}>
                 <Icon aria-hidden className="size-5" />
                 {label}
+                {count > 0 && <Badge className="ml-auto tabular-nums">{count}</Badge>}
               </Link>
             </SheetClose>
           ))}

@@ -8,22 +8,25 @@
  * @module
  */
 
+import type * as accounts from "../accounts.js";
 import type * as auth from "../auth.js";
 import type * as chats from "../chats.js";
 import type * as communities from "../communities.js";
+import type * as crons from "../crons.js";
 import type * as localEmails from "../localEmails.js";
 import type * as model_access from "../model/access.js";
 import type * as model_environment from "../model/environment.js";
 import type * as model_limits from "../model/limits.js";
 import type * as model_moderation from "../model/moderation.js";
 import type * as model_people from "../model/people.js";
+import type * as model_photos from "../model/photos.js";
 import type * as model_rooms from "../model/rooms.js";
-import type * as moderation from "../moderation.js";
 import type * as outings from "../outings.js";
 import type * as people from "../people.js";
 import type * as profiles from "../profiles.js";
 import type * as safety from "../safety.js";
 import type * as seed from "../seed.js";
+import type * as team from "../team.js";
 import type * as users from "../users.js";
 
 import type {
@@ -33,22 +36,25 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accounts: typeof accounts;
   auth: typeof auth;
   chats: typeof chats;
   communities: typeof communities;
+  crons: typeof crons;
   localEmails: typeof localEmails;
   "model/access": typeof model_access;
   "model/environment": typeof model_environment;
   "model/limits": typeof model_limits;
   "model/moderation": typeof model_moderation;
   "model/people": typeof model_people;
+  "model/photos": typeof model_photos;
   "model/rooms": typeof model_rooms;
-  moderation: typeof moderation;
   outings: typeof outings;
   people: typeof people;
   profiles: typeof profiles;
   safety: typeof safety;
   seed: typeof seed;
+  team: typeof team;
   users: typeof users;
 }>;
 

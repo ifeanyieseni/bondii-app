@@ -8,8 +8,8 @@ import { findDirectRoom, openDirectRoom } from "./model/rooms"
 import { ageOn } from "../lib/people"
 
 /**
- * Members to meet, newest first. Leaves out you, anyone you already answered, and
- * anyone blocked, so a page can come back short or even empty before the end.
+ * Members to meet, newest first. Leaves out you, anyone you already answered,
+ * anyone blocked, and anyone whose photos are still being checked, so a page can come back short or even empty before the end.
  */
 export const list = query({
   args: {
@@ -26,6 +26,7 @@ export const list = query({
     const page = []
     for (const profile of result.page) {
       if (profile.userId === me.userId) continue
+      if (profile.photoIds.length === 0) continue // No approved photo yet
       if (gender !== undefined && profile.gender !== gender) continue
       if (country !== undefined && profile.country !== country) continue
       const age = ageOn(profile.birthDate, Date.now())

@@ -1,6 +1,6 @@
 "use client"
 
-import { Heart, MessageSquare, X } from "lucide-react"
+import { Heart, MessageSquare, Pencil, X } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { api } from "@/convex/_generated/api"
@@ -74,12 +74,28 @@ export function PersonDetails({ id }: { id: string }) {
       </div>
 
       {person.isMe && (
-        <p className="text-sm text-muted-foreground">
-          This is what other members see. Your surname, phone number and birthday stay private.
-        </p>
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">
+            This is what other members see. Your surname, phone number and birthday stay private.
+          </p>
+          <Button asChild variant="outline" size="lg">
+            <Link href="/profile">
+              <Pencil />
+              Edit profile
+            </Link>
+          </Button>
+        </div>
       )}
 
       <div className="flex flex-col gap-2">
+        {person.photoUrls.length === 0 && (
+          <div className="relative aspect-[4/5] overflow-hidden rounded-2xl">
+            <PersonPhoto url={null} alt="" sizes="400px" />
+            <p className="absolute inset-x-4 bottom-4 text-center text-sm text-muted-foreground">
+              {person.isMe ? "Your photos are waiting to be approved" : "No photos yet"}
+            </p>
+          </div>
+        )}
         <Carousel aria-label={`${person.name}'s photos`}>
           <CarouselContent>
             {person.photoUrls.map((url, index) => (

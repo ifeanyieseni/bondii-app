@@ -6,7 +6,7 @@ import { StepHeading } from "@/components/onboarding/StepHeading"
 import { FieldError } from "@/components/ui/field"
 import { Camera, Plus } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { getPhotoError, readPhoto } from "@/lib/read-photo"
+import { getPhotoError, PHOTO_TYPES, readPhoto } from "@/lib/read-photo"
 
 interface PhotosStepProps {
   photos: (string | null)[]
@@ -48,7 +48,7 @@ export function PhotosStep({
     <div className="flex flex-1 flex-col gap-8">
       <StepHeading
         title="Add your pictures"
-        description="Add good images to get good amount of daily chats"
+        description="We check every photo before other members can see it"
       />
 
       <div className="flex-1">
@@ -87,7 +87,7 @@ export function PhotosStep({
                   aria-label={photo ? `Change photo ${index + 1}` : `Add photo ${index + 1}`}
                   disabled={isSaving}
                   type="file"
-                  accept="image/*"
+                  accept={PHOTO_TYPES}
                   className="sr-only"
                   onChange={(e) => handlePhotoUpload(index, e)}
                 />

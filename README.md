@@ -70,13 +70,23 @@ run `communities:create` from the Convex dashboard, under **Functions**.
 
 ```bash
 pnpm exec convex run communities:addStarters
-pnpm exec convex run moderation:openReports
 ```
 
-The second command lists reports nobody has dealt with. An explicit message is never delivered. It
-closes the sender's account and adds a report, so check those for mistakes. From the dashboard,
-`moderation:reopenAccount` gives an account back, `moderation:closeAccount` closes one,
-`moderation:removeMessage` takes a message down and `moderation:resolveReport` marks a report as done.
+An explicit message is never delivered. It closes the sender's account and adds a report.
+
+## Check photos and reports
+
+The team works from the **Team page** in the app's menu. New photos wait there until someone
+approves them, and other members can't see them before that. The page also lists reports, and it
+closes and reopens accounts. Every action is kept in the `teamLog` table.
+
+Add someone to the team, or take them off it, by the email they log in with:
+
+```bash
+pnpm exec convex run team:add '{"email":"someone@example.com"}'
+pnpm exec convex run team:remove '{"email":"someone@example.com"}'
+```
+
 For the live app, add `--env-file .env.live` to the commands.
 
 ## Check it

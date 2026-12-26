@@ -96,7 +96,7 @@ export const report = mutation({
       ) {
         fail("That message isn't available")
       }
-      message = { roomId: found.roomId, body: found.body }
+      message = { roomId: found.roomId, body: found.body, messageId }
     }
     await limitTo(ctx, "report", me.userId)
     await ctx.db.insert("reports", {

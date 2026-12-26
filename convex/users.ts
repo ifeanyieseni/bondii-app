@@ -3,7 +3,7 @@ import { vGoogleProfile } from "@convex-dev/auth/methods/google/server"
 import { v } from "convex/values"
 import { components } from "./_generated/api"
 import { env, internalMutation, query } from "./_generated/server"
-import { fail, findProfile } from "./model/access"
+import { fail, findProfile, isTeam } from "./model/access"
 
 export const createUser = internalMutation({
   args: {
@@ -62,6 +62,7 @@ export const me = query({
       photoUrl: v.union(v.string(), v.null()),
       userId: v.id("users"),
       isClosed: v.boolean(),
+      isTeam: v.boolean(),
     })
   ),
   handler: async (ctx) => {
@@ -69,12 +70,17 @@ export const me = query({
     const user = userId === null ? null : await ctx.db.get("users", userId)
     if (user === null) return null
     const profile = await findProfile(ctx, user._id)
-    if (profile === null) return { name: null, photoUrl: null, userId: user._id, isClosed: false }
+    if (profile === null) {
+      return { name: null, photoUrl: null, userId: user._id, isClosed: false, isTeam: false }
+    }
+    // You see your own photo while it waits to be checked. Nobody else does.
+    const photoId = profile.photoIds[0] ?? profile.pendingPhotoIds?.[0]
     return {
       name: profile.fullName,
-      photoUrl: await ctx.storage.getUrl(profile.photoIds[0]),
+      photoUrl: photoId ? await ctx.storage.getUrl(photoId) : null,
       userId: user._id,
       isClosed: profile.closed !== undefined,
+      isTeam: await isTeam(ctx, profile),
     }
   },
 })

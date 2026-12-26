@@ -22,7 +22,7 @@ import {
 import { CalendarIcon, Camera } from "lucide-react"
 import { format, subYears } from "date-fns"
 import { cn } from "@/lib/utils"
-import { getPhotoError, readPhoto } from "@/lib/read-photo"
+import { getPhotoError, PHOTO_TYPES, readPhoto } from "@/lib/read-photo"
 import {
   latestAllowedBirthDate,
   type ProfileFormInput,
@@ -92,7 +92,7 @@ export function ProfileStep({ form, dialCode, onNext }: ProfileStepProps) {
             <input
               id="avatar-upload"
               type="file"
-              accept="image/*"
+              accept={PHOTO_TYPES}
               className="sr-only"
               onChange={handlePhotoChange}
             />

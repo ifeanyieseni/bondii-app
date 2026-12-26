@@ -6,6 +6,7 @@ import { fail, requireMember } from "./model/access"
 import { limitTo } from "./model/limits"
 import { closeAccount } from "./model/moderation"
 import { findVisible, likeEachOther } from "./model/people"
+import { mainPhotoUrl } from "./model/photos"
 import { findMyRoom } from "./model/rooms"
 import { isExplicit, MAX_MESSAGE_LENGTH } from "../lib/chat-rules"
 import { firstName } from "../lib/people"
@@ -56,7 +57,7 @@ export const list = query({
           roomId: room._id,
           kind: room.kind,
           name: room.kind === "community" ? room.name : firstName(other!.fullName),
-          photoUrl: other ? await ctx.storage.getUrl(other.photoIds[0]) : null,
+          photoUrl: other && (await mainPhotoUrl(ctx, other)),
           unread: unreadIn(mine),
           preview: last && from ? (isPlain ? last.preview : `${from}: ${last.preview}`) : null,
           lastMessageAt: last?.at ?? null,
@@ -105,7 +106,7 @@ export const get = query({
       roomId: room._id,
       kind: room.kind,
       name: room.kind === "community" ? room.name : firstName(other!.fullName),
-      photoUrl: other ? await ctx.storage.getUrl(other.photoIds[0]) : null,
+      photoUrl: other && (await mainPhotoUrl(ctx, other)),
       personId: other?.userId ?? null,
       memberCount: room.kind === "community" ? room.memberCount : null,
       messageCount: room.messageCount,
@@ -146,7 +147,7 @@ export const messages = query({
           const author = profile && {
             userId,
             name: firstName(profile.fullName),
-            photoUrl: await ctx.storage.getUrl(profile.photoIds[0]),
+            photoUrl: await mainPhotoUrl(ctx, profile),
           }
           return [userId, author] as const
         })

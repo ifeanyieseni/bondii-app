@@ -16,6 +16,8 @@ const wasm: Plugin = {
 export default defineConfig({
   plugins: [wasm],
   test: {
+    // Passwords are really hashed in these tests, which is slow on a busy machine.
+    testTimeout: 20_000,
     include: ["convex/**/*.test.ts", "lib/**/*.test.ts"],
     environment: "edge-runtime",
     // Made-up addresses. Convex Auth only checks that they match.

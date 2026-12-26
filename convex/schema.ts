@@ -25,16 +25,24 @@ export default defineSchema({
     region: v.string(),
     interests: v.array(v.string()),
     lookingFor: v.string(),
-    photoIds: v.array(v.id("_storage")), // The first one is the main photo
+    photoIds: v.array(v.id("_storage")), // Approved, so anyone may see them. The first is the main one
+    pendingPhotoIds: v.optional(v.array(v.id("_storage"))), // Only for the owner and the team
+    photoNote: v.optional(v.string()), // Why the team turned the last photo down
     // Set when the account is closed. The email stays taken, so it can't join again.
     closed: v.optional(v.object({ at: v.number(), reason: v.string() })),
-  }).index("by_user", ["userId"]),
+  })
+    .index("by_user", ["userId"])
+    .index("by_closed_at", ["closed.at"]),
 
   // Which member a stored photo belongs to, so nobody can claim another's.
   photoOwners: defineTable({
     storageId: v.id("_storage"),
     userId: v.id("users"),
-  }).index("by_storage", ["storageId"]),
+    // "held" is a photo that was waiting when its owner's account was closed.
+    status: v.optional(v.union(v.literal("pending"), v.literal("approved"), v.literal("held"))),
+  })
+    .index("by_storage", ["storageId"])
+    .index("by_status", ["status"]),
 
   outings: defineTable({
     title: v.string(),
@@ -97,21 +105,41 @@ export default defineSchema({
     userId: v.id("users"),
     body: v.string(),
     removed: v.optional(v.boolean()), // Taken down by the Bondii team
-  }).index("by_room", ["roomId"]),
+  })
+    .index("by_room", ["roomId"])
+    .index("by_user", ["userId"]),
 
   blocks: defineTable({
     blockerId: v.id("users"),
     blockedId: v.id("users"),
-  }).index("by_blocker_and_blocked", ["blockerId", "blockedId"]),
+  })
+    .index("by_blocker_and_blocked", ["blockerId", "blockedId"])
+    .index("by_blocked", ["blockedId"]),
 
-  // For the Bondii team only. See moderation.ts.
+  // Members who run Bondii. Added from the command line only. See team.ts.
+  team: defineTable({ userId: v.id("users") }).index("by_user", ["userId"]),
+
+  // What the team did, and who did it.
+  teamLog: defineTable({
+    teamUserId: v.id("users"),
+    aboutId: v.id("users"),
+    action: v.string(),
+  }),
+
+  // For the Bondii team only. See team.ts.
   reports: defineTable({
     reporterId: v.union(v.id("users"), v.null()), // null when Bondii caught it itself
     reportedId: v.id("users"),
     reason: v.string(),
     details: v.string(),
     // A copy, so the evidence stays if the message goes.
-    message: v.optional(v.object({ roomId: v.id("rooms"), body: v.string() })),
+    message: v.optional(
+      v.object({
+        roomId: v.id("rooms"),
+        body: v.string(),
+        messageId: v.optional(v.id("messages")), // Not set when it was never delivered
+      })
+    ),
     status: v.union(v.literal("open"), v.literal("resolved")),
   }).index("by_status", ["status"]),
 

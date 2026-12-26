@@ -6,10 +6,12 @@ interface PersonPhotoProps {
   url: string | null
   alt: string
   sizes: string
+  /** Not approved yet, so no resized copy may be kept anywhere else. */
+  isPrivate?: boolean
 }
 
 /** Fills its parent, which needs a size and `relative`. */
-export function PersonPhoto({ url, alt, sizes }: PersonPhotoProps) {
+export function PersonPhoto({ url, alt, sizes, isPrivate = false }: PersonPhotoProps) {
   if (url === null) {
     return (
       <span className="flex size-full items-center justify-center bg-muted text-muted-foreground">
@@ -24,7 +26,7 @@ export function PersonPhoto({ url, alt, sizes }: PersonPhotoProps) {
       fill
       sizes={sizes}
       // Photos on a developer's machine can't be resized by Next.js.
-      unoptimized={!url.startsWith("https://")}
+      unoptimized={isPrivate || !url.startsWith("https://")}
       className="object-cover"
     />
   )

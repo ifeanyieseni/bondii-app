@@ -12,15 +12,18 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { ACCOUNT_CLOSED } from "@/lib/account"
+import { ACCOUNT_CLOSED, SIGNED_OUT } from "@/lib/account"
 
 /** Shown when a page can't load, for example while the server is unreachable. */
 export default function ErrorPage({ error, reset }: { error: Error; reset: () => void }) {
   const router = useRouter()
 
+  const isSignedOut = error instanceof ConvexError && error.data === SIGNED_OUT
+
   useEffect(() => {
-    console.error(error)
-  }, [error])
+    if (isSignedOut) window.location.replace("/login")
+    else console.error(error)
+  }, [error, isSignedOut])
 
   // Asks the server again too, because the failure may have happened there.
   const handleRetry = () => {
@@ -32,6 +35,8 @@ export default function ErrorPage({ error, reset }: { error: Error; reset: () =>
 
   // Someone's account can close while they are using it.
   if (error instanceof ConvexError && error.data === ACCOUNT_CLOSED) return <AccountClosed />
+  // They were signed out, or deleted the account, while a page was open.
+  if (isSignedOut) return <main className="min-h-svh bg-black" />
 
   return (
     <main className="flex min-h-svh bg-black text-foreground">

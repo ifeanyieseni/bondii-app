@@ -1,0 +1,318 @@
+import { v } from "convex/values"
+import { components } from "./_generated/api"
+import type { Id } from "./_generated/dataModel"
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server"
+import { fail, findProfile, requireTeam } from "./model/access"
+import * as moderation from "./model/moderation"
+import { allPhotoIds, deletePhoto, findPhoto } from "./model/photos"
+import { ageOn } from "../lib/people"
+import { PHOTO_REASONS, reasonLabel } from "../lib/team"
+
+// The team page. Every function a browser can call starts with requireTeam.
+
+const MOST_SHOWN = 50
+
+async function log(
+  ctx: MutationCtx,
+  teamUserId: Id<"users">,
+  aboutId: Id<"users">,
+  action: string
+) {
+  await ctx.db.insert("teamLog", { teamUserId, aboutId, action })
+}
+
+/** How much is waiting, for the menu and the tabs. Stops counting at 50. */
+export const waiting = query({
+  args: {},
+  returns: v.object({ photos: v.number(), reports: v.number() }),
+  handler: async (ctx) => {
+    await requireTeam(ctx)
+    const photos = await ctx.db
+      .query("photoOwners")
+      .withIndex("by_status", (q) => q.eq("status", "pending"))
+      .take(MOST_SHOWN)
+    const reports = await ctx.db
+      .query("reports")
+      .withIndex("by_status", (q) => q.eq("status", "open"))
+      .take(MOST_SHOWN)
+    return { photos: photos.length, reports: reports.length }
+  },
+})
+
+/** Photos nobody has checked, oldest first. */
+export const photos = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      storageId: v.id("_storage"),
+      url: v.union(v.string(), v.null()),
+      userId: v.id("users"),
+      name: v.string(),
+      age: v.number(),
+      addedAt: v.number(),
+    })
+  ),
+  handler: async (ctx) => {
+    await requireTeam(ctx)
+    const waitingPhotos = await ctx.db
+      .query("photoOwners")
+      .withIndex("by_status", (q) => q.eq("status", "pending"))
+      .take(MOST_SHOWN)
+    const list = await Promise.all(
+      waitingPhotos.map(async ({ storageId, userId, _creationTime }) => {
+        const profile = await findProfile(ctx, userId)
+        return (
+          profile && {
+            storageId,
+            url: await ctx.storage.getUrl(storageId),
+            userId,
+            name: profile.fullName,
+            age: ageOn(profile.birthDate, Date.now()),
+            addedAt: _creationTime,
+          }
+        )
+      })
+    )
+    return list.filter((photo) => photo !== null)
+  },
+})
+
+/** A photo still in the queue, with its owner. Null when someone got there first. */
+async function findWaitingPhoto(ctx: MutationCtx, storageId: Id<"_storage">) {
+  const photo = await findPhoto(ctx, storageId)
+  const profile = photo?.status === "pending" ? await findProfile(ctx, photo.userId) : null
+  return photo && profile ? { photo, profile } : null
+}
+
+export const approvePhoto = mutation({
+  args: { storageId: v.id("_storage") },
+  returns: v.null(),
+  handler: async (ctx, { storageId }) => {
+    const me = await requireTeam(ctx)
+    const found = await findWaitingPhoto(ctx, storageId)
+    if (found === null) return null
+    const { photo, profile } = found
+    await ctx.db.patch("photoOwners", photo._id, { status: "approved" })
+    await ctx.db.patch("profiles", profile._id, {
+      photoIds: [...profile.photoIds, storageId],
+      pendingPhotoIds: profile.pendingPhotoIds?.filter((id) => id !== storageId),
+    })
+    await log(ctx, me.userId, profile.userId, "Approved a photo")
+    return null
+  },
+})
+
+/** Deletes the photo and tells its owner why, so they can add a better one. */
+export const rejectPhoto = mutation({
+  args: {
+    storageId: v.id("_storage"),
+    reason: v.union(...PHOTO_REASONS.map(({ id }) => v.literal(id))),
+  },
+  returns: v.null(),
+  handler: async (ctx, { storageId, reason }) => {
+    const me = await requireTeam(ctx)
+    const found = await findWaitingPhoto(ctx, storageId)
+    if (found === null) return null
+    const { profile } = found
+    const { label, message } = PHOTO_REASONS.find((item) => item.id === reason)!
+    await ctx.db.patch("profiles", profile._id, {
+      pendingPhotoIds: profile.pendingPhotoIds?.filter((id) => id !== storageId),
+      photoNote: message,
+    })
+    await deletePhoto(ctx, storageId)
+    await log(ctx, me.userId, profile.userId, `Turned down a photo: ${label}`)
+    return null
+  },
+})
+
+/** Reports waiting for an answer, oldest first. */
+export const reports = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      _id: v.id("reports"),
+      sentAt: v.number(),
+      reason: v.string(),
+      details: v.string(),
+      reporterName: v.string(),
+      message: v.union(v.null(), v.object({ body: v.string(), canRemove: v.boolean() })),
+      person: v.union(
+        v.null(), // They deleted their account
+        v.object({
+          userId: v.id("users"),
+          name: v.string(),
+          age: v.number(),
+          photoUrls: v.array(v.string()),
+          isClosed: v.boolean(),
+          isYou: v.boolean(),
+        })
+      ),
+    })
+  ),
+  handler: async (ctx) => {
+    const me = await requireTeam(ctx)
+    const open = await ctx.db
+      .query("reports")
+      .withIndex("by_status", (q) => q.eq("status", "open"))
+      .take(MOST_SHOWN)
+    return await Promise.all(
+      open.map(async (report) => {
+        const person = await findProfile(ctx, report.reportedId)
+        const reporter = report.reporterId && (await findProfile(ctx, report.reporterId))
+        const { message } = report
+        const sent = message?.messageId ? await ctx.db.get("messages", message.messageId) : null
+        const urls = await Promise.all(
+          (person ? allPhotoIds(person) : []).map((id) => ctx.storage.getUrl(id))
+        )
+        return {
+          _id: report._id,
+          sentAt: report._creationTime,
+          reason: reasonLabel(report.reason),
+          details: report.details,
+          reporterName:
+            report.reporterId === null
+              ? "Bondii's word check"
+              : (reporter?.fullName ?? "A former member"),
+          message: message
+            ? { body: message.body, canRemove: sent !== null && !sent.removed }
+            : null,
+          person: person && {
+            userId: person.userId,
+            name: person.fullName,
+            age: ageOn(person.birthDate, Date.now()),
+            photoUrls: urls.filter((url) => url !== null),
+            isClosed: person.closed !== undefined,
+            isYou: person.userId === me.userId,
+          },
+        }
+      })
+    )
+  },
+})
+
+export const resolveReport = mutation({
+  args: { reportId: v.id("reports") },
+  returns: v.null(),
+  handler: async (ctx, { reportId }) => {
+    const me = await requireTeam(ctx)
+    const report = await ctx.db.get("reports", reportId)
+    if (report === null || report.status === "resolved") return null
+    await ctx.db.patch("reports", reportId, { status: "resolved" })
+    await log(ctx, me.userId, report.reportedId, "Marked a report as done")
+    return null
+  },
+})
+
+/** Takes the reported message down for everyone. The report keeps its copy. */
+export const removeReportedMessage = mutation({
+  args: { reportId: v.id("reports") },
+  returns: v.null(),
+  handler: async (ctx, { reportId }) => {
+    const me = await requireTeam(ctx)
+    const report = await ctx.db.get("reports", reportId)
+    const messageId = report?.message?.messageId
+    const message = messageId ? await ctx.db.get("messages", messageId) : null
+    if (report === null || message === null) fail("That message is already gone")
+    await ctx.db.patch("messages", message._id, { removed: true })
+    const room = await ctx.db.get("rooms", message.roomId)
+    if (room?.lastMessage?.messageId === message._id) {
+      await ctx.db.patch("rooms", room._id, { lastMessage: undefined })
+    }
+    await log(ctx, me.userId, report.reportedId, "Removed a message")
+    return null
+  },
+})
+
+export const closeAccount = mutation({
+  args: {
+    userId: v.id("users"),
+    reason: v.string(), // One of the report reasons
+    reportId: v.optional(v.id("reports")), // Marked as done at the same time
+  },
+  returns: v.null(),
+  handler: async (ctx, { userId, reason, reportId }) => {
+    const me = await requireTeam(ctx)
+    if (userId === me.userId) fail("You can't close your own account here")
+    const profile = await findProfile(ctx, userId)
+    if (profile === null) fail("That person has no profile")
+    if (!profile.closed) {
+      await moderation.closeAccount(ctx, userId, reasonLabel(reason))
+      await log(ctx, me.userId, userId, `Closed the account: ${reasonLabel(reason)}`)
+    }
+    const report = reportId ? await ctx.db.get("reports", reportId) : null
+    if (report?.reportedId === userId) {
+      await ctx.db.patch("reports", report._id, { status: "resolved" })
+    }
+    return null
+  },
+})
+
+export const reopenAccount = mutation({
+  args: { userId: v.id("users") },
+  returns: v.null(),
+  handler: async (ctx, { userId }) => {
+    const me = await requireTeam(ctx)
+    const profile = await findProfile(ctx, userId)
+    if (profile === null) fail("That person has no profile")
+    if (!profile.closed) return null
+    await moderation.reopenAccount(ctx, userId)
+    await log(ctx, me.userId, userId, "Reopened the account")
+    return null
+  },
+})
+
+/** Accounts the team or Bondii closed, latest first. */
+export const closedAccounts = query({
+  args: {},
+  returns: v.array(
+    v.object({ userId: v.id("users"), name: v.string(), reason: v.string(), closedAt: v.number() })
+  ),
+  handler: async (ctx) => {
+    await requireTeam(ctx)
+    const profiles = await ctx.db
+      .query("profiles")
+      .withIndex("by_closed_at", (q) => q.gt("closed.at", 0))
+      .order("desc")
+      .take(MOST_SHOWN)
+    return profiles.flatMap(({ userId, fullName, closed }) =>
+      closed ? { userId, name: fullName, reason: closed.reason, closedAt: closed.at } : []
+    )
+  },
+})
+
+/** Puts a member on the team. Internal, so only the command line can run it. */
+export const add = internalMutation({
+  args: { email: v.string() },
+  returns: v.string(),
+  handler: async (ctx, { email }) => {
+    const found = await ctx.runMutation(components.authEmail.verifiedEmails.lookupEmail, { email })
+    const userId = found.success ? ctx.db.normalizeId("users", found.userId) : null
+    const profile = userId && (await findProfile(ctx, userId))
+    if (!profile) return "Nobody with that email has finished signing up"
+    const existing = await ctx.db
+      .query("team")
+      .withIndex("by_user", (q) => q.eq("userId", profile.userId))
+      .unique()
+    if (existing !== null) return "They are on the team already"
+    await ctx.db.insert("team", { userId: profile.userId })
+    return "Added to the team"
+  },
+})
+
+export const remove = internalMutation({
+  args: { email: v.string() },
+  returns: v.string(),
+  handler: async (ctx, { email }) => {
+    const found = await ctx.runMutation(components.authEmail.verifiedEmails.lookupEmail, { email })
+    const userId = found.success ? ctx.db.normalizeId("users", found.userId) : null
+    const row =
+      userId &&
+      (await ctx.db
+        .query("team")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .unique())
+    if (!row) return "They are not on the team"
+    await ctx.db.delete("team", row._id)
+    return "Removed from the team"
+  },
+})
