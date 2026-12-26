@@ -5,12 +5,14 @@ import { components, internal } from "./_generated/api"
 import { env } from "./_generated/server"
 
 const SITE_URL = env.SITE_URL ?? "http://localhost:3250"
+// A pasted key can carry a line break, which stops every email from sending.
+const RESEND_API_KEY = env.RESEND_API_KEY?.trim()
 
 // Real email once Resend is set up, otherwise kept on this machine.
 // The cast is needed because the type names the Resend component.
 type SendEmail = typeof components.resend.lib.sendEmail
 const sendEmail: SendEmail =
-  env.RESEND_API_KEY && env.SENDER_EMAIL
+  RESEND_API_KEY && env.SENDER_EMAIL
     ? components.resend.lib.sendEmail
     : (internal.localEmails.keep as unknown as SendEmail)
 
@@ -30,7 +32,7 @@ export const {
   emailSender: {
     kind: "resend",
     sendEmail,
-    apiKey: env.RESEND_API_KEY ?? "",
+    apiKey: RESEND_API_KEY ?? "",
     from: `Bondii <${env.SENDER_EMAIL ?? "local@bondii.test"}>`,
   },
   urls: {
