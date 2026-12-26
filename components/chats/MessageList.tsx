@@ -6,6 +6,7 @@ import Link from "next/link"
 import { Fragment } from "react"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
+import { ChatQuestion } from "@/components/game/ChatQuestion"
 import { PersonMenu } from "@/components/people/PersonMenu"
 import { PersonAvatar } from "@/components/people/PersonPhoto"
 import { Button } from "@/components/ui/button"
@@ -26,7 +27,16 @@ export const SENDING = "sending:"
 
 export type Message = FunctionReturnType<typeof api.chats.messages>["page"][number]
 
-export function MessageList({ roomId, isCommunity }: { roomId: Id<"rooms">; isCommunity: boolean }) {
+interface MessageListProps {
+  roomId: Id<"rooms">
+  /** The person you are chatting with. Null in a community. */
+  other: { userId: Id<"users">; name: string } | null
+  /** Opens a question from the game. Not set when you can't play. */
+  onAnswer?: (questionId: string) => void
+}
+
+export function MessageList({ roomId, other, onAnswer }: MessageListProps) {
+  const isCommunity = other === null
   const { results, status, loadMore } = usePaginatedQuery(
     api.chats.messages,
     { roomId },
@@ -96,15 +106,26 @@ export function MessageList({ roomId, isCommunity }: { roomId: Id<"rooms">; isCo
                     {formatDay(message.sentAt)}
                   </li>
                 )}
-                <MessageRow
-                  message={message}
-                  showAuthor={
-                    isCommunity &&
-                    !message.isMine &&
-                    (startsDay || previous?.author.userId !== message.author.userId)
-                  }
-                  isCommunity={isCommunity}
-                />
+                {message.card && other ? (
+                  <li>
+                    <ChatQuestion
+                      card={message.card}
+                      name={other.name}
+                      onAnswer={onAnswer}
+                      menu={<PersonMenu person={other} messageId={message._id} />}
+                    />
+                  </li>
+                ) : (
+                  <MessageRow
+                    message={message}
+                    showAuthor={
+                      isCommunity &&
+                      !message.isMine &&
+                      (startsDay || previous?.author.userId !== message.author.userId)
+                    }
+                    isCommunity={isCommunity}
+                  />
+                )}
               </Fragment>
             )
           })}

@@ -2,12 +2,14 @@
 
 import { useConvexConnectionState, useMutation } from "convex/react"
 import Link from "next/link"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { MessageComposer } from "@/components/chats/MessageComposer"
 import { MessageList } from "@/components/chats/MessageList"
 import { RoomAvatar } from "@/components/chats/RoomAvatar"
+import { GameButton } from "@/components/game/GameButton"
+import { GamePanel } from "@/components/game/GamePanel"
 import { PersonMenu } from "@/components/people/PersonMenu"
 import { BackButton } from "@/components/navigation/BackButton"
 import { Button } from "@/components/ui/button"
@@ -25,6 +27,10 @@ import { useMemberQuery } from "@/lib/use-member-query"
 
 export function ChatRoom({ id }: { id: string }) {
   const room = useMemberQuery(api.chats.get, { id })
+  const canPlay = !!room?.personId && room.canSend
+  const cards = useMemberQuery(api.game.get, canPlay ? { roomId: room.roomId } : "skip")
+  // Which question the game is open on. "next" lets the game choose.
+  const [game, setGame] = useState<string | null>(null)
   const { isWebSocketConnected, hasEverConnected } = useConvexConnectionState()
   useMarkRead(room?.roomId, room?.messageCount)
 
@@ -86,7 +92,21 @@ export function ChatRoom({ id }: { id: string }) {
           You&apos;re offline. Messages will send when you&apos;re back.
         </p>
       )}
-      <MessageList roomId={room.roomId} isCommunity={room.kind === "community"} />
+      {canPlay && cards !== null && <GameButton cards={cards} onOpen={() => setGame("next")} />}
+      <MessageList
+        roomId={room.roomId}
+        other={room.personId && { userId: room.personId, name: room.name }}
+        onAnswer={canPlay ? setGame : undefined}
+      />
+      {game !== null && canPlay && cards && (
+        <GamePanel
+          roomId={room.roomId}
+          name={room.name}
+          cards={cards}
+          startWith={game === "next" ? undefined : game}
+          onClose={() => setGame(null)}
+        />
+      )}
       {room.canSend ? (
         <MessageComposer roomId={room.roomId} name={room.name} />
       ) : (

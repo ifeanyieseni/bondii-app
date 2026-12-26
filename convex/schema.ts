@@ -106,10 +106,20 @@ export default defineSchema({
     roomId: v.id("rooms"),
     userId: v.id("users"),
     body: v.string(),
+    questionId: v.optional(v.string()), // Shows as a question from the game. See lib/game.ts
     removed: v.optional(v.boolean()), // Taken down by the Bondii team
   })
     .index("by_room", ["roomId"])
     .index("by_user", ["userId"]),
+
+  // The question game in a one-to-one chat. Answers stay hidden until both are in.
+  gameAnswers: defineTable({
+    roomId: v.id("rooms"),
+    userId: v.id("users"),
+    questionId: v.string(),
+    answer: v.optional(v.string()), // Not set while the person isn't ready yet
+    messageId: v.optional(v.id("messages")), // The card this answer put in the chat
+  }).index("by_room_and_question", ["roomId", "questionId"]),
 
   blocks: defineTable({
     blockerId: v.id("users"),

@@ -1,7 +1,9 @@
 import type { Doc, Id } from "../_generated/dataModel"
 import type { MutationCtx } from "../_generated/server"
-import { findProfile } from "./access"
+import { fail, findProfile } from "./access"
+import { notify } from "./notify"
 import { findPhoto } from "./photos"
+import { isExplicit, isSuggestive } from "../../lib/chat-rules"
 
 /** Photos of a closed account leave the queue, but are kept in case it was a mistake. */
 async function markWaitingPhotos(
@@ -21,6 +23,36 @@ export async function closeAccount(ctx: MutationCtx, userId: Id<"users">, reason
   if (profile === null) throw new Error("That person has no profile")
   await ctx.db.patch("profiles", profile._id, { closed: { at: Date.now(), reason } })
   await markWaitingPhotos(ctx, profile, "held")
+}
+
+/**
+ * Checks words before anyone else can see them. Suggestive ones are refused. Explicit
+ * ones close the account at once and the team gets a report, so a mistake can be put
+ * right. True when the account was closed.
+ */
+export async function closeForWords(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  roomId: Id<"rooms">,
+  body: string
+) {
+  if (isExplicit(body)) {
+    await ctx.db.insert("reports", {
+      reporterId: null,
+      reportedId: userId,
+      reason: "sexual",
+      details: "Stopped before anyone saw it. The account was closed automatically.",
+      message: { roomId, body },
+      status: "open",
+    })
+    await notify(ctx, { kind: "report" })
+    await closeAccount(ctx, userId, "Sexual content in a message")
+    return true
+  }
+  if (isSuggestive(body)) {
+    fail("Not sent. Bondii is no place for sexual talk, so please say it another way")
+  }
+  return false
 }
 
 /** For an account closed by mistake. */

@@ -131,3 +131,16 @@ export async function member(email: string, changes: Partial<typeof answers> = {
   })
   return person
 }
+
+/** Two members, and then two who like each other and can chat. */
+export async function pair() {
+  const ada = await member("ada@example.com", { fullName: "Ada Obi" })
+  const ben = await member("ben@example.com", { fullName: "Ben Eze", gender: "male" })
+  return { ada, ben, adaId: await idOf(ada), benId: await idOf(ben) }
+}
+export async function matched() {
+  const people = await pair()
+  await people.ada.mutation(api.people.choose, { userId: people.benId, choice: "like" })
+  const roomId = await people.ben.mutation(api.people.choose, { userId: people.adaId, choice: "like" })
+  return { ...people, roomId: roomId! }
+}

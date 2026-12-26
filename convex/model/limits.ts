@@ -13,6 +13,7 @@ const limiter = new RateLimiter(components.rateLimiter, {
   editProfile: { kind: "token bucket", rate: 20, period: HOUR },
   saveDevice: { kind: "token bucket", rate: 30, period: HOUR },
   testDevice: { kind: "token bucket", rate: 10, period: HOUR },
+  playGame: { kind: "token bucket", rate: 100, period: HOUR },
 })
 
 const TOO_MANY = {
@@ -23,6 +24,7 @@ const TOO_MANY = {
   editProfile: "You've changed your profile a lot. Try again in a few minutes",
   saveDevice: "You've turned notifications on a lot. Try again in a few minutes",
   testDevice: "You've sent a lot of tests. Try again in a few minutes",
+  playGame: "You've answered a lot of questions. Try again in a few minutes",
   report: "You've sent a lot of reports today. Block the person, and try again tomorrow",
 }
 

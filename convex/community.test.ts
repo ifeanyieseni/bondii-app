@@ -2,21 +2,10 @@ import type { FunctionReturnType } from "convex/server"
 import { describe, expect, test } from "vitest"
 import { api, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
-import { addPhoto, answers, FIRST_PAGE, idOf, member, signUp, t, teamMember } from "../tests/app"
+import { addPhoto, answers, FIRST_PAGE, idOf, matched, member, pair, signUp, t, teamMember } from "../tests/app"
 
 type Member = Awaited<ReturnType<typeof member>>
 
-async function pair() {
-  const ada = await member("ada@example.com", { fullName: "Ada Obi" })
-  const ben = await member("ben@example.com", { fullName: "Ben Eze", gender: "male" })
-  return { ada, ben, adaId: await idOf(ada), benId: await idOf(ben) }
-}
-async function matched() {
-  const people = await pair()
-  await people.ada.mutation(api.people.choose, { userId: people.benId, choice: "like" })
-  const roomId = await people.ben.mutation(api.people.choose, { userId: people.adaId, choice: "like" })
-  return { ...people, roomId: roomId! }
-}
 const addCommunity = (name = "Picnics") =>
   t.mutation(internal.communities.create, { name, description: "Days out", topic: "Outings" })
 const bodies = async (person: Member, roomId: Id<"rooms">) =>
@@ -65,6 +54,8 @@ describe("who can get in", () => {
         () => person.query(api.chats.messages, { roomId, paginationOpts }),
         () => person.mutation(api.chats.send, { roomId, body: "Hi" }),
         () => person.mutation(api.chats.markRead, { roomId }),
+        () => person.query(api.game.get, { roomId }),
+        () => person.mutation(api.game.answer, { roomId, questionId: "food", answer: null }),
         () => person.mutation(api.safety.block, { userId }),
         () => person.mutation(api.safety.unblock, { userId }),
         () => person.query(api.safety.blocked),

@@ -1,6 +1,7 @@
 import { v } from "convex/values"
 import { mutation, query } from "./_generated/server"
 import { fail, findProfile, requireMember } from "./model/access"
+import { wordsIn } from "./model/game"
 import { limitTo } from "./model/limits"
 import { notify } from "./model/notify"
 import { findChoice } from "./model/people"
@@ -90,14 +91,11 @@ export const report = mutation({
     let message
     if (messageId !== undefined) {
       const found = await ctx.db.get("messages", messageId)
-      // Only a message you could see, sent by the person you are reporting.
-      if (
-        found?.userId !== userId ||
-        (await findMyRoom(ctx, me.userId, found.roomId)) === null
-      ) {
-        fail("That message isn't available")
-      }
-      message = { roomId: found.roomId, body: found.body, messageId }
+      // Only words you could see, from the person you are reporting.
+      const isMine = found !== null && (await findMyRoom(ctx, me.userId, found.roomId)) !== null
+      const body = isMine ? await wordsIn(ctx, found, userId) : null
+      if (found === null || body === null) fail("That message isn't available")
+      message = { roomId: found.roomId, body, messageId }
     }
     await limitTo(ctx, "report", me.userId)
     await ctx.db.insert("reports", {

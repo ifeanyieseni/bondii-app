@@ -3,17 +3,17 @@ import { v } from "convex/values"
 import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, query, type QueryCtx } from "./_generated/server"
 import { fail, requireMember } from "./model/access"
+import { chatCard, chatCardFor } from "./model/game"
 import { limitTo } from "./model/limits"
-import { closeAccount } from "./model/moderation"
-import { notify } from "./model/notify"
+import { postMessage } from "./model/messages"
+import { closeForWords } from "./model/moderation"
 import { findVisible, likeEachOther } from "./model/people"
 import { mainPhotoUrl } from "./model/photos"
 import { findMyRoom } from "./model/rooms"
-import { isExplicit, isSuggestive, MAX_MESSAGE_LENGTH } from "../lib/chat-rules"
+import { MAX_MESSAGE_LENGTH } from "../lib/chat-rules"
 import { firstName } from "../lib/people"
 
 const MOST_CHATS = 200
-const PREVIEW_LENGTH = 120
 
 async function myRooms(ctx: QueryCtx, viewerId: Id<"users">) {
   const memberships = await ctx.db
@@ -125,6 +125,7 @@ export const messages = query({
       body: v.string(),
       sentAt: v.number(),
       isMine: v.boolean(),
+      card: v.union(chatCard, v.null()), // Set when the message is a question from the game
       author: v.object({
         userId: v.id("users"),
         name: v.string(),
@@ -156,16 +157,19 @@ export const messages = query({
     )
     const page = result.page.flatMap((message) => {
       const author = authors.get(message.userId)
-      if (!author || message.removed) return []
-      return {
+      return author && !message.removed ? { message, author } : []
+    })
+    const messages = await Promise.all(
+      page.map(async ({ message, author }) => ({
         _id: message._id,
         body: message.body,
         sentAt: message._creationTime,
         isMine: message.userId === me.userId,
+        card: await chatCardFor(ctx, message, me.userId),
         author,
-      }
-    })
-    return { ...result, page }
+      }))
+    )
+    return { ...result, page: messages }
   },
 })
 
@@ -191,36 +195,8 @@ export const send = mutation({
     }
     await limitTo(ctx, "sendMessage", me.userId)
 
-    if (isExplicit(body)) {
-      await ctx.db.insert("reports", {
-        reporterId: null,
-        reportedId: me.userId,
-        reason: "sexual",
-        details: "Stopped before anyone saw it. The account was closed automatically.",
-        message: { roomId: room._id, body },
-        status: "open",
-      })
-      await notify(ctx, { kind: "report" })
-      await closeAccount(ctx, me.userId, "Sexual content in a message")
-      return "closed"
-    }
-    if (isSuggestive(body)) {
-      fail("Not sent. Bondii is no place for sexual talk, so please say it another way")
-    }
-
-    const messageId = await ctx.db.insert("messages", { roomId: room._id, userId: me.userId, body })
-    const messageCount = room.messageCount + 1
-    await ctx.db.patch("rooms", room._id, {
-      messageCount,
-      lastMessage: {
-        messageId,
-        userId: me.userId,
-        preview: body.slice(0, PREVIEW_LENGTH),
-        at: Date.now(),
-      },
-    })
-    await ctx.db.patch("roomMembers", membership._id, { readCount: messageCount })
-    await notify(ctx, { kind: "message", messageId, number: messageCount })
+    if (await closeForWords(ctx, me.userId, room._id, body)) return "closed"
+    await postMessage(ctx, { room, membership }, { body })
     return "sent"
   },
 })

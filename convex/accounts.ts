@@ -3,6 +3,7 @@ import { components, internal } from "./_generated/api"
 import type { Doc, Id } from "./_generated/dataModel"
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { requireMember } from "./model/access"
+import { answersIn } from "./model/game"
 import { allPhotoIds, deletePhoto } from "./model/photos"
 import { DELETE_WORD } from "../lib/account"
 
@@ -132,6 +133,7 @@ async function leaveRoom(ctx: MutationCtx, membership: Doc<"roomMembers">) {
       .take(BATCH)
     for (const message of messages) await ctx.db.delete("messages", message._id)
     if (messages.length === BATCH) return // The next run carries on here.
+    for (const { _id } of await answersIn(ctx, roomId)) await ctx.db.delete("gameAnswers", _id)
     const pair = await ctx.db
       .query("roomMembers")
       .withIndex("by_room_and_user", (q) => q.eq("roomId", roomId))

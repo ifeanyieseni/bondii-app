@@ -36,6 +36,7 @@ const showAtOnce: OptimisticUpdate<FunctionArgs<Send>> = (store, { roomId, body 
       body: body.trim(),
       sentAt: Date.now(), // Runs when a message is sent, not while drawing the page.
       isMine: true,
+      card: null,
       author: { userId: me.userId, name: firstName(me.name), photoUrl: me.photoUrl },
     },
   })
