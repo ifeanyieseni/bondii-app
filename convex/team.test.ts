@@ -107,9 +107,12 @@ describe("photos", () => {
     expect(seen.page[0].author.photoUrl).toBeNull()
     const members = await ada.query(api.communities.members, { roomId, paginationOpts: FIRST_PAGE })
     expect(members.page.find((item) => item.userId === benId)?.photoUrl).toBeNull()
-    expect((await ben.query(api.users.me))?.photoUrl).not.toBeNull() // He sees his own
+    const his = await ben.query(api.users.me) // He sees his own
+    expect(his?.photoUrl).not.toBeNull()
+    expect(his?.isPhotoApproved).toBe(false)
 
     await approveAll(team)
+    expect((await ben.query(api.users.me))?.isPhotoApproved).toBe(true)
     expect(await explore(ada)).toContain("Ben")
     expect((await ada.query(api.people.get, { id: benId }))?.photoUrls).toHaveLength(1)
   })

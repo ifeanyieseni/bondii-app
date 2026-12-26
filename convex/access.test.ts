@@ -241,7 +241,7 @@ describe("profiles", () => {
       fullName: "Test Member",
       interests: ["Cooking", "Chess"],
     })
-    expect(Object.keys((await ada.query(api.users.me))!).sort()).toEqual(["isClosed", "isTeam", "name", "photoUrl", "userId"])
+    expect(Object.keys((await ada.query(api.users.me))!).sort()).toEqual(["isClosed", "isPhotoApproved", "isTeam", "name", "photoUrl", "userId"])
   })
 
   test.each([

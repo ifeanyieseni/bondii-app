@@ -48,8 +48,7 @@ export function DashboardSidebar() {
     ...(user?.isTeam ? [{ icon: UsersRound, label: "Team page", href: "/team", count: waiting }] : []),
   ]
 
-  // It may still be waiting for approval.
-  const photo = <PersonAvatar url={user?.photoUrl ?? null} isPrivate />
+  const photo = <PersonAvatar url={user?.photoUrl ?? null} isPrivate={!user?.isPhotoApproved} />
 
   return (
     <Popup wide="side">

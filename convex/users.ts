@@ -60,6 +60,7 @@ export const me = query({
     v.object({
       name: v.union(v.string(), v.null()),
       photoUrl: v.union(v.string(), v.null()),
+      isPhotoApproved: v.boolean(),
       userId: v.id("users"),
       isClosed: v.boolean(),
       isTeam: v.boolean(),
@@ -71,13 +72,14 @@ export const me = query({
     if (user === null) return null
     const profile = await findProfile(ctx, user._id)
     if (profile === null) {
-      return { name: null, photoUrl: null, userId: user._id, isClosed: false, isTeam: false }
+      return { name: null, photoUrl: null, isPhotoApproved: false, userId: user._id, isClosed: false, isTeam: false }
     }
     // You see your own photo while it waits to be checked. Nobody else does.
     const photoId = profile.photoIds[0] ?? profile.pendingPhotoIds?.[0]
     return {
       name: profile.fullName,
       photoUrl: photoId ? await ctx.storage.getUrl(photoId) : null,
+      isPhotoApproved: profile.photoIds.length > 0,
       userId: user._id,
       isClosed: profile.closed !== undefined,
       isTeam: await isTeam(ctx, profile),
