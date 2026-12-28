@@ -63,6 +63,9 @@ describe("who can get in", () => {
         () => person.query(api.profiles.mine),
         () => person.query(api.accounts.confirmsWithPassword),
         () => person.mutation(api.accounts.setPaused, { isPaused: true }),
+        () => person.mutation(api.online.beat),
+        () => person.mutation(api.online.leave),
+        () => person.mutation(api.online.setShown, { isShown: true }),
         () => person.mutation(api.accounts.remove, { confirmation: "x" }),
       ]) {
         await expect(attempt()).rejects.toThrow(message)

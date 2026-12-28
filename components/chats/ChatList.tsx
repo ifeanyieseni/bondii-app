@@ -134,7 +134,10 @@ export function ChatList() {
               >
                 <RoomAvatar room={chat} />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-sm font-semibold">{chat.name}</span>
+                  <span className="truncate text-sm font-semibold">
+                    {chat.name}
+                    {chat.isOnline && <span className="sr-only">, online now</span>}
+                  </span>
                   <span
                     className={cn(
                       "truncate text-sm",

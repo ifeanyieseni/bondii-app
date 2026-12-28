@@ -5,6 +5,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { fail, requireMember } from "./model/access"
 import { answersIn } from "./model/game"
 import { limitTo } from "./model/limits"
+import { forgetOnline } from "./model/online"
 import { dropOut, outingsBy } from "./model/outings"
 import { allPhotoIds, deletePhoto } from "./model/photos"
 import { findOutingOf } from "./model/rooms"
@@ -83,6 +84,8 @@ export const remove = mutation({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .collect()
     for (const { _id } of devices) await ctx.db.delete("pushDevices", _id)
+
+    await forgetOnline(ctx, userId)
 
     // Without these the password that is left belongs to nobody and opens nothing.
     // The library has no way to delete it.

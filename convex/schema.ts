@@ -56,6 +56,7 @@ export default defineSchema({
     // Set when the account is closed. The email stays taken, so it can't join again.
     closed: v.optional(v.object({ at: v.number(), reason: v.string() })),
     pausedAt: v.optional(v.number()), // Set while they take a break. Only people they chat with see them
+    hidesOnline: v.optional(v.boolean()), // Set when nobody may see that they are online
   })
     .index("by_user", ["userId"])
     .index("by_country", ["country"]) // The newest first in a whole country, which the next one can't give

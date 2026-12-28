@@ -5,6 +5,7 @@ import { BottomNav } from "@/components/dashboard/BottomNav"
 import { InstallPrompt } from "@/components/install/InstallPrompt"
 import { ChoiceProvider } from "@/components/people/ChoiceProvider"
 import { usePushSetup } from "@/lib/push"
+import { useOnline } from "@/lib/use-online"
 
 /** These have their own buttons along the bottom edge. */
 const WITHOUT_NAV = ["/chats/", "/people/"]
@@ -12,6 +13,7 @@ const WITHOUT_NAV = ["/chats/", "/people/"]
 export function MainShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   usePushSetup()
+  useOnline()
   const hasNav = !WITHOUT_NAV.some((start) => pathname.startsWith(start))
 
   return (

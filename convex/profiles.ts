@@ -97,6 +97,7 @@ export const mine = query({
     ),
     photoNote: v.union(v.string(), v.null()),
     isPaused: v.boolean(),
+    showsOnline: v.boolean(),
   }),
   handler: async (ctx) => {
     const me = await requireMember(ctx)
@@ -122,6 +123,7 @@ export const mine = query({
       ),
       photoNote: me.photoNote ?? null,
       isPaused: me.pausedAt !== undefined,
+      showsOnline: !me.hidesOnline,
     }
   },
 })

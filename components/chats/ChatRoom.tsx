@@ -90,7 +90,7 @@ export function ChatRoom({ id }: { id: string }) {
             <h1 className="truncate font-semibold tracking-tight">{room.name}</h1>
             <span className="truncate text-xs text-muted-foreground tabular-nums">
               {room.memberCount === null
-                ? room.isPaused ? "Taking a break" : "See profile"
+                ? room.isPaused ? "Taking a break" : room.isOnline ? "Online now" : "See profile"
                 : room.outingId
                   ? formatGoing(room.memberCount)
                   : formatMembers(room.memberCount)}

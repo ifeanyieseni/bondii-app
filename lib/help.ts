@@ -34,6 +34,11 @@ export const HELP_QUESTIONS = [
       "Open their profile or your chat, tap the menu at the top and choose Block. You stop seeing each other everywhere, and they aren't told.",
   },
   {
+    question: "Who can see when I'm online?",
+    answer:
+      "Only people you like who like you back. They see a green dot while you have Bondii open. To turn it off, go to Edit profile and switch off Show when I'm online.",
+  },
+  {
     question: "Can I take a break without deleting my account?",
     answer:
       "Yes. Go to Edit profile and choose Pause my account. New people can't find you, and your chats stay. You can come back whenever you want.",

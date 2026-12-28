@@ -3,6 +3,7 @@ import { registerCore, sessionIdentity } from "@convex-dev/auth/test"
 import { registerEmail } from "@convex-dev/auth/components/email/test"
 import { registerGoogleOauth } from "@convex-dev/auth/components/google/test"
 import { registerPassword } from "@convex-dev/auth/components/password/test"
+import { register as registerPresence } from "@convex-dev/presence/test"
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
 import { convexTest } from "convex-test"
 import { afterEach, beforeEach, vi } from "vitest"
@@ -32,6 +33,7 @@ function setup() {
   registerEmail(t, "authEmail")
   registerPassword(t, "authPassword")
   registerGoogleOauth(t)
+  registerPresence(t)
   registerRateLimiter(t)
   return t
 }

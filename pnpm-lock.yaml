@@ -115,6 +115,9 @@ importers:
       '@convex-dev/auth':
         specifier: ^2.1.0
         version: 2.1.0(@convex-dev/resend@0.2.10(convex-helpers@0.1.140(convex@1.52.0(react@19.2.3))(hono@4.11.7)(prettier@3.10.3)(react@19.2.3)(typescript@5.9.3)(zod@4.3.6))(convex@1.52.0(react@19.2.3))(hono@4.11.7)(prettier@3.10.3)(react@19.2.3)(typescript@5.9.3)(zod@4.3.6))(convex@1.52.0(react@19.2.3))(hono@4.11.7)(next@16.1.6(@babel/core@7.29.0(supports-color@7.2.0))(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(prettier@3.10.3)(react@19.2.3)(typescript@5.9.3)(zod@4.3.6)
+      '@convex-dev/presence':
+        specifier: 0.4.1
+        version: 0.4.1(convex@1.52.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@convex-dev/rate-limiter':
         specifier: ^0.5.0
         version: 0.5.0(convex@1.52.0(react@19.2.3))(hono@4.11.7)(prettier@3.10.3)(react@19.2.3)(typescript@5.9.3)(zod@4.3.6)
@@ -407,6 +410,12 @@ packages:
       react:
         optional: true
 
+  '@convex-dev/batch-worker@0.2.2':
+    resolution: {integrity: sha512-3knigElzTVhWw1sN28EYkGBTdrJZ03vMj2PJPuFq3V0Tg41i7tcv/EWDBFQWcUaKzBWWVw693hcJtxCF3CRtEw==}
+    peerDependencies:
+      convex: ^1.36.1
+      react: ^18.3.1 || ^19.0.0
+
   '@convex-dev/batch-worker@0.3.5':
     resolution: {integrity: sha512-kTxLGy1TXRN6WLcENcoRWWnvPshv1sIZp2EpPqGqCB4FxDI7m8tEHUr+jCLdhGtSZT1UHkWtb1w8YYuEzTxHWQ==}
     peerDependencies:
@@ -416,6 +425,20 @@ packages:
     resolution: {integrity: sha512-3d5ePCKj8TMXE874Sf7c6n++a0+VfjyxD/ycKLuyMvU4t1m1jeuYzREHtNmOA5eNLqIKxhwvf7Kp/24+sQDmYg==}
     peerDependencies:
       convex: ^1.43.0
+
+  '@convex-dev/presence@0.4.1':
+    resolution: {integrity: sha512-BXcDnMMFM0+8AZ0H8Tkdvu1/oOOaPcmE3HCgd2naPpTgPllqZRZA6fUdYjHII4/z1rzxtCsq4XN78eyPJyTxoQ==}
+    peerDependencies:
+      convex: ^1.36.1
+      expo-crypto: '>=14.1.0'
+      react: ~18.3.1 || ^19.0.0
+      react-dom: ~18.3.1 || ^19.0.0
+      react-native: '>=0.79.0'
+    peerDependenciesMeta:
+      expo-crypto:
+        optional: true
+      react-native:
+        optional: true
 
   '@convex-dev/rate-limiter@0.3.2':
     resolution: {integrity: sha512-+oBPsBfFbzdxiF/9XaaTQmVnvDlvEfg/c69/v8LxTbw4VLuiflIKlfnPQL8OS0azXQQ11hcPWHmU8ytFmHKDXA==}
@@ -5076,6 +5099,11 @@ snapshots:
       - typescript
       - zod
 
+  '@convex-dev/batch-worker@0.2.2(convex@1.52.0(react@19.2.3))(react@19.2.3)':
+    dependencies:
+      convex: 1.52.0(react@19.2.3)
+      react: 19.2.3
+
   '@convex-dev/batch-worker@0.3.5(convex@1.52.0(react@19.2.3))(hono@4.11.7)(prettier@3.10.3)(react@19.2.3)(typescript@5.9.3)(zod@4.3.6)':
     dependencies:
       convex: 1.52.0(react@19.2.3)
@@ -5099,6 +5127,13 @@ snapshots:
       - react
       - typescript
       - zod
+
+  '@convex-dev/presence@0.4.1(convex@1.52.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)':
+    dependencies:
+      '@convex-dev/batch-worker': 0.2.2(convex@1.52.0(react@19.2.3))(react@19.2.3)
+      convex: 1.52.0(react@19.2.3)
+      react: 19.2.3
+      react-dom: 19.2.3(react@19.2.3)
 
   '@convex-dev/rate-limiter@0.3.2(convex@1.52.0(react@19.2.3))(react@19.2.3)':
     dependencies:

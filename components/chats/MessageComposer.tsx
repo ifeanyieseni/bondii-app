@@ -6,8 +6,10 @@ import type { FunctionArgs } from "convex/server"
 import { SendHorizontal } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
+import { EmojiPicker } from "@/components/chats/EmojiPicker"
 import { SENDING } from "@/components/chats/MessageList"
 import { FieldError } from "@/components/ui/field"
 import {
@@ -42,6 +44,8 @@ const showAtOnce: OptimisticUpdate<FunctionArgs<Send>> = (store, { roomId, body 
   })
 }
 
+const isTouch = () => window.matchMedia("(pointer: coarse)").matches
+
 export function MessageComposer({ roomId, name }: { roomId: Id<"rooms">; name: string }) {
   const router = useRouter()
   useMemberQuery(api.users.me, {}) // Keeps your name and photo loaded for showAtOnce.
@@ -65,10 +69,19 @@ export function MessageComposer({ roomId, name }: { roomId: Id<"rooms">; name: s
     }
   }
 
+  /** Puts it where the cursor was, and the cursor after it. */
+  const handlePick = (emoji: string) => {
+    const box = input.current
+    if (!box || body.length + emoji.length > MAX_MESSAGE_LENGTH) return
+    const at = box.selectionStart
+    flushSync(() => setBody(body.slice(0, at) + emoji + body.slice(box.selectionEnd)))
+    box.setSelectionRange(at + emoji.length, at + emoji.length)
+  }
+
   const handleKeyDown = (event: React.KeyboardEvent) => {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return
     // On a phone, Enter starts a new line and the button sends.
-    if (window.matchMedia("(pointer: coarse)").matches) return
+    if (isTouch()) return
     event.preventDefault()
     handleSend()
   }
@@ -94,6 +107,13 @@ export function MessageComposer({ roomId, name }: { roomId: Id<"rooms">; name: s
           onChange={(event) => setBody(event.target.value)}
           onKeyDown={handleKeyDown}
         />
+        <InputGroupAddon align="inline-start">
+          <EmojiPicker
+            onPick={handlePick}
+            // On a phone this would open the keyboard.
+            onClosed={() => !isTouch() && input.current?.focus()}
+          />
+        </InputGroupAddon>
         <InputGroupAddon align="inline-end">
           <InputGroupButton
             type="submit"

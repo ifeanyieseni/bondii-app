@@ -7,6 +7,7 @@ import { chatCard, chatCardFor } from "./model/game"
 import { limitTo } from "./model/limits"
 import { postMessage } from "./model/messages"
 import { closeForWords, numbersOpenAt, refusePhoneNumber } from "./model/moderation"
+import { isOnlineFor } from "./model/online"
 import { findVisible, likeEachOther } from "./model/people"
 import { mainPhotoUrl } from "./model/photos"
 import { findMyRoom } from "./model/rooms"
@@ -40,6 +41,7 @@ export const list = query({
       kind: roomKind,
       name: v.string(),
       photoUrl: v.union(v.string(), v.null()),
+      isOnline: v.boolean(), // The other person, in a one-to-one chat
       unread: v.number(),
       preview: v.union(v.string(), v.null()),
       lastMessageAt: v.union(v.number(), v.null()),
@@ -60,6 +62,7 @@ export const list = query({
           kind: room.kind,
           name,
           photoUrl: other && (await mainPhotoUrl(ctx, other)),
+          isOnline: await isOnlineFor(ctx, me.userId, other),
           unread: unreadIn(mine),
           preview: last && from ? (isPlain ? last.preview : `${from}: ${last.preview}`) : null,
           lastMessageAt: last?.at ?? null,
@@ -92,6 +95,7 @@ export const get = query({
       kind: roomKind,
       name: v.string(),
       photoUrl: v.union(v.string(), v.null()),
+      isOnline: v.boolean(), // The other person, in a one-to-one chat
       personId: v.union(v.id("users"), v.null()),
       outingId: v.union(v.id("outings"), v.null()),
       memberCount: v.union(v.number(), v.null()),
@@ -112,6 +116,7 @@ export const get = query({
       kind: room.kind,
       name,
       photoUrl: other && (await mainPhotoUrl(ctx, other)),
+      isOnline: await isOnlineFor(ctx, me.userId, other),
       personId: other?.userId ?? null,
       outingId,
       memberCount,
