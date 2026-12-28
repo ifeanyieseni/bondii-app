@@ -21,7 +21,7 @@ import {
   scheduleClose,
   toView,
 } from "./model/outings"
-import { findPayment } from "./model/payments"
+import { findPayment, priceFor } from "./model/payments"
 import { claimPicture, deletePhoto } from "./model/photos"
 import { findVisible, hasBlocked, personCard, toCard } from "./model/people"
 import { readPlan } from "./model/plans"
@@ -84,6 +84,7 @@ export const get = query({
       chatId: v.union(v.id("rooms"), v.null()), // Null until you join, and before it is approved
       hasPhoto: v.boolean(), // Uploaded, so show all of it
       note: v.union(v.string(), v.null()), // Why the team turned it down
+      yourPriceKobo: v.number(), // Less than priceKobo with Premium
       // What you paid. You keep the ticket if you left too late for a refund.
       ticket: v.union(
         v.null(),
@@ -116,6 +117,7 @@ export const get = query({
       chatId: isGoing && isApproved ? outing.roomId : null,
       hasPhoto: outing.photoId !== undefined,
       note: outing.note ?? null,
+      yourPriceKobo: await priceFor(ctx, outing, me.userId),
       ticket: payment && {
         code: payment.ticket,
         paidKobo: payment.amountKobo,

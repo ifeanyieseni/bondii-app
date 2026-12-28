@@ -5,6 +5,7 @@ import { fail, requireMember, requireNotPaused } from "./model/access"
 import { limitTo } from "./model/limits"
 import { pageOfNearest } from "./model/nearby"
 import { findChoice, findOpen, likeEachOther, personCard, toCard } from "./model/people"
+import { premiumUntil } from "./model/premium"
 import { findDirectRoom, openDirectRoom } from "./model/rooms"
 import { ageOn, inCommon } from "../lib/people"
 
@@ -21,17 +22,25 @@ export const list = query({
     region: v.optional(v.string()), // Only together with its country
     minAge: v.optional(v.number()),
     maxAge: v.optional(v.number()),
+    // Only with Premium. Without it they do nothing.
+    lookingFor: v.optional(v.string()),
+    interest: v.optional(v.string()),
+    free: v.optional(v.string()), // One of the times in someone's availability
     forYou: v.optional(v.boolean()), // In each page, those who share your interests come first
   },
   returns: paginationResultValidator(personCard),
-  handler: async (ctx, { paginationOpts, gender, country, region, minAge, maxAge, forYou }) => {
+  handler: async (ctx, { paginationOpts, gender, country, region, minAge, maxAge, forYou, ...extra }) => {
     const me = await requireMember(ctx)
+    const { lookingFor, interest, free } = (await premiumUntil(ctx, me.userId)) === null ? {} : extra
     const result = await pageOfNearest(ctx, me, { country, region }, paginationOpts)
     const page = []
     for (const profile of result.page) {
       if (profile.userId === me.userId) continue
       if (profile.photoIds.length === 0) continue // No approved photo yet
       if (gender !== undefined && profile.gender !== gender) continue
+      if (lookingFor !== undefined && profile.lookingFor !== lookingFor) continue
+      if (interest !== undefined && !profile.interests.includes(interest)) continue
+      if (free !== undefined && !profile.availability?.includes(free)) continue
       const age = ageOn(profile.birthDate, Date.now())
       if (age < (minAge ?? 0) || age > (maxAge ?? Infinity)) continue
       if ((await findChoice(ctx, me.userId, profile.userId)) !== null) continue
@@ -90,10 +99,10 @@ export const get = query({
   },
 })
 
-/** People who like you, or people you like. */
+/** People who like you, people you like, or with Premium the people you passed on. */
 export const likes = query({
   args: {
-    direction: v.union(v.literal("received"), v.literal("sent")),
+    direction: v.union(v.literal("received"), v.literal("sent"), v.literal("passed")),
     paginationOpts: paginationOptsValidator,
   },
   returns: paginationResultValidator(
@@ -101,6 +110,9 @@ export const likes = query({
   ),
   handler: async (ctx, { direction, paginationOpts }) => {
     const me = await requireMember(ctx)
+    if (direction === "passed" && (await premiumUntil(ctx, me.userId)) === null) {
+      return { page: [], isDone: true, continueCursor: "" }
+    }
     const received = direction === "received"
     const choices = received
       ? ctx.db
@@ -108,7 +120,9 @@ export const likes = query({
           .withIndex("by_to_and_choice", (q) => q.eq("toId", me.userId).eq("choice", "like"))
       : ctx.db
           .query("choices")
-          .withIndex("by_from_and_choice", (q) => q.eq("fromId", me.userId).eq("choice", "like"))
+          .withIndex("by_from_and_choice", (q) =>
+            q.eq("fromId", me.userId).eq("choice", direction === "passed" ? "pass" : "like")
+          )
     const result = await choices.order("desc").paginate(paginationOpts)
     const page = []
     for (const { fromId, toId } of result.page) {

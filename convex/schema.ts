@@ -115,6 +115,16 @@ export default defineSchema({
     .index("by_outing_and_user", ["outingId", "userId"])
     .index("by_outing_and_refund", ["outingId", "refundedAt"]),
 
+  // One row each time someone pays for Premium. The latest end date is the one that counts.
+  // Kept for the accounts, like payments.
+  premium: defineTable({
+    userId: v.id("users"),
+    plan: v.string(), // See lib/premium.ts
+    amountKobo: v.number(),
+    provider: v.literal("test"), // No real money moved
+    endsAt: v.number(),
+  }).index("by_user_and_end", ["userId", "endsAt"]),
+
   // One person's answer about another. Two likes open a chat between them.
   choices: defineTable({
     fromId: v.id("users"),

@@ -1,6 +1,7 @@
 "use client"
 
 import { SlidersHorizontal } from "lucide-react"
+import Link from "next/link"
 import { useId, useState } from "react"
 import {
   Popup,
@@ -23,8 +24,11 @@ import {
 } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
 import { COUNTRIES, STATES_BY_COUNTRY } from "@/lib/locations"
+import { inlineLinkClassName } from "@/lib/form-styles"
 import { NO_FILTERS, OLDEST, type Filters } from "@/lib/people-filter"
+import { PREMIUM_FILTERS } from "@/lib/premium"
 import { MINIMUM_AGE } from "@/lib/profile-rules"
+import { usePremiumEnd } from "@/lib/use-premium"
 
 const SHOW = [
   { id: "", label: "Everyone" },
@@ -32,6 +36,7 @@ const SHOW = [
   { id: "male", label: "Men" },
 ]
 const ANY = "any"
+const sameName = (names: string[]) => names.map((name) => ({ id: name, label: name }))
 
 interface ExploreFilterProps {
   filters: Filters
@@ -41,6 +46,7 @@ interface ExploreFilterProps {
 }
 
 export function ExploreFilter({ filters, onChange, hasPlace = true }: ExploreFilterProps) {
+  const hasPremium = typeof usePremiumEnd() === "number"
   const [isOpen, setIsOpen] = useState(false)
   // Nothing changes behind the dialog until "Show people" is pressed.
   const [draft, setDraft] = useState(filters)
@@ -84,19 +90,19 @@ export function ExploreFilter({ filters, onChange, hasPlace = true }: ExploreFil
           </div>
           {hasPlace && (
             <>
-              <PlaceSelect
+              <ChoiceSelect
                 label="Country"
                 anyLabel="Anywhere"
-                options={COUNTRIES}
+                options={sameName(COUNTRIES)}
                 value={draft.country}
                 onChange={(country) => setDraft({ ...draft, country, region: "" })}
               />
               {/* Other countries have no list to pick from, because members type their own region. */}
               {(!draft.country || states) && (
-                <PlaceSelect
+                <ChoiceSelect
                   label="State"
                   anyLabel={draft.country ? "All states" : "Choose a country first"}
-                  options={states ?? []}
+                  options={sameName(states ?? [])}
                   value={draft.region}
                   onChange={(region) => setDraft({ ...draft, region })}
                   disabled={!states}
@@ -120,6 +126,23 @@ export function ExploreFilter({ filters, onChange, hasPlace = true }: ExploreFil
               onValueChange={(ages) => setDraft({ ...draft, ages })}
             />
           </div>
+          {hasPremium ? (
+            PREMIUM_FILTERS.map(({ id, label, options }) => (
+              <ChoiceSelect
+                key={id}
+                label={label}
+                anyLabel="Anything"
+                options={options}
+                value={draft[id]}
+                onChange={(value) => setDraft({ ...draft, [id]: value })}
+              />
+            ))
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              With <Link href="/premium" className={inlineLinkClassName}>Premium</Link> you can also
+              filter by what people are looking for, an interest, or when they&apos;re free.
+            </p>
+          )}
         </PopupBody>
         <PopupFooter>
           <Button type="button" variant="outline" onClick={() => apply(NO_FILTERS)}>Clear</Button>
@@ -130,17 +153,17 @@ export function ExploreFilter({ filters, onChange, hasPlace = true }: ExploreFil
   )
 }
 
-interface PlaceSelectProps {
+interface ChoiceSelectProps {
   label: string
   /** The first choice, which filters nothing out. */
   anyLabel: string
-  options: string[]
+  options: readonly { id: string; label: string }[]
   value: string
   onChange: (value: string) => void
   disabled?: boolean
 }
 
-function PlaceSelect({ label, anyLabel, options, value, onChange, disabled }: PlaceSelectProps) {
+function ChoiceSelect({ label, anyLabel, options, value, onChange, disabled }: ChoiceSelectProps) {
   const id = useId()
   return (
     <div className="flex flex-col gap-2">
@@ -157,7 +180,7 @@ function PlaceSelect({ label, anyLabel, options, value, onChange, disabled }: Pl
         <SelectContent position="popper">
           <SelectItem value={ANY}>{anyLabel}</SelectItem>
           {options.map((option) => (
-            <SelectItem key={option} value={option}>{option}</SelectItem>
+            <SelectItem key={option.id} value={option.id}>{option.label}</SelectItem>
           ))}
         </SelectContent>
       </Select>

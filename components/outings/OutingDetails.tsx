@@ -215,10 +215,10 @@ function Join({ outing }: { outing: Details }) {
   const join = useMutation(api.outings.join)
   const pay = useMutation(api.payments.pay)
   const { run, isBusy, error } = useBusy()
-  const { _id: id, ticket, priceKobo } = outing
+  const { _id: id, ticket, priceKobo, yourPriceKobo } = outing
   // They left too late for a refund, so their place is paid for.
   const hasTicket = ticket !== null && ticket.refundedAt === null
-  const handleJoin = () => run(() => (hasTicket ? pay({ id, card: "works" }) : join({ id })))
+  const handleJoin = () => run(() => (hasTicket ? pay({ id, card: "works", priceKobo: yourPriceKobo }) : join({ id })))
 
   return (
     <div className="flex flex-col gap-3">
@@ -297,7 +297,7 @@ function WayOut({ outing }: { outing: Details }) {
   const lastRefund = refundUntil(outing.startsAt)
   const [canRefund] = useState(() => Date.now() < lastRefund)
   const aboutMoney = canRefund
-    ? ` You get ${formatPrice(outing.priceKobo)} back.`
+    ? ` You get ${formatPrice(outing.ticket?.paidKobo ?? 0)} back.`
     : ` You don't get your money back, because refunds ended on ${formatMoment(lastRefund)}. You keep your ticket, and can come back if there is space.`
 
   const handleCancel = async () => {

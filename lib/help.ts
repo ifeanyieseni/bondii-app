@@ -44,6 +44,11 @@ export const HELP_QUESTIONS = [
       "Only the Bondii team can charge for a hangout. Open it, get a ticket, and your code shows on the page. Leave more than 24 hours before it starts and you get your money back. If we cancel, everyone does. Payments are a test for now, so no real money is taken. If a member asks you to pay them, report them.",
   },
   {
+    question: "What does Premium give me?",
+    answer:
+      "More filters, a second look at people you passed on, and 10% off paid hangouts. You pay once for 30 or 90 days, and it never renews by itself. Meeting people, seeing who likes you, chatting and safety stay free. Other members can't see that you have it. Payments are a test for now.",
+  },
+  {
     question: "Can I take a break without deleting my account?",
     answer:
       "Yes. Go to Edit profile and choose Pause my account. New people can't find you, and your chats stay. You can come back whenever you want.",

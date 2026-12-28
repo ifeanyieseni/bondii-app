@@ -1,7 +1,9 @@
 import type { Doc, Id } from "../_generated/dataModel"
 import type { MutationCtx, QueryCtx } from "../_generated/server"
+import { memberPrice } from "../../lib/premium"
 import { refundUntil, type TestCard } from "../../lib/ticket-rules"
 import { fail } from "./access"
+import { premiumUntil } from "./premium"
 
 type Ctx = QueryCtx | MutationCtx
 
@@ -9,7 +11,7 @@ type Ctx = QueryCtx | MutationCtx
 // giveBack, and everything else can stay as it is.
 
 /** Asks the pretend bank for the money. */
-function charge(card: TestCard) {
+export function charge(card: TestCard) {
   if (card === "declined") fail("The bank turned this card down. Nothing was taken")
 }
 
@@ -18,6 +20,12 @@ async function giveBack(ctx: MutationCtx, payment: Doc<"payments">) {
   if (payment.refundedAt === undefined) {
     await ctx.db.patch("payments", payment._id, { refundedAt: Date.now() })
   }
+}
+
+/** What a hangout costs this person. Premium takes something off. */
+export async function priceFor(ctx: Ctx, outing: Doc<"outings">, userId: Id<"users">) {
+  if (outing.priceKobo === 0 || (await premiumUntil(ctx, userId)) === null) return outing.priceKobo
+  return memberPrice(outing.priceKobo)
 }
 
 /** Someone's newest payment for a hangout. Only the newest can still be unrefunded. */
@@ -47,15 +55,19 @@ export async function payFor(
   ctx: MutationCtx,
   outing: Doc<"outings">,
   userId: Id<"users">,
-  card: TestCard
+  card: TestCard,
+  shownKobo: number
 ) {
   const payment = await findPayment(ctx, outing._id, userId)
   if (payment !== null && payment.refundedAt === undefined) return
+  const amountKobo = await priceFor(ctx, outing, userId)
+  // Premium can run out while the page is open. Nobody pays a price they didn't see.
+  if (amountKobo !== shownKobo) fail("The price has changed. Close this and look again")
   charge(card)
   await ctx.db.insert("payments", {
     outingId: outing._id,
     userId,
-    amountKobo: outing.priceKobo,
+    amountKobo,
     provider: "test",
     ticket: newTicket(),
   })

@@ -2,7 +2,7 @@
 
 import { useAuthActions } from "@convex-dev/auth/react"
 import { useQuery } from "convex/react"
-import { Ban, Bell, LifeBuoy, LogOut, Pencil, ShieldCheck, User, UsersRound, type LucideIcon } from "lucide-react"
+import { Ban, Bell, LifeBuoy, LogOut, Pencil, ShieldCheck, Sparkles, User, UsersRound, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -44,6 +44,7 @@ export function DashboardSidebar() {
   const links: { icon: LucideIcon; label: string; href: string; count?: number }[] = [
     { icon: User, label: "My profile", href: user ? `/people/${user.userId}` : "/dashboard" },
     { icon: Pencil, label: "Edit profile", href: "/profile" },
+    { icon: Sparkles, label: "Premium", href: "/premium" },
     { icon: Bell, label: "Notifications", href: "/notifications" },
     { icon: Ban, label: "Blocked people", href: "/blocked" },
     { icon: LifeBuoy, label: "Get help", href: "/help", count: replies },

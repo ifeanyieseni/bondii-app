@@ -21,7 +21,7 @@ const freePlan = {
 const plan = { ...freePlan, priceNaira: 5000 }
 const DAY_BEFORE = new Date("2027-01-15T13:00:00Z") // Exactly 24 hours before it starts
 const view = (person: Person, id: Id<"outings">) => person.query(api.outings.get, { id })
-const buy = (person: Person, id: Id<"outings">) => person.mutation(api.payments.pay, { id, card: "works" })
+const buy = (person: Person, id: Id<"outings">) => person.mutation(api.payments.pay, { id, card: "works", priceKobo: 500_000 })
 const payments = () => t.run((ctx) => ctx.db.query("payments").collect())
 
 async function onSale(changes: Partial<typeof plan> = {}) {
@@ -51,7 +51,7 @@ describe("paying for a hangout", () => {
 
   test("a card the bank turns down changes nothing", async () => {
     const { ben, id } = await onSale()
-    await expect(ben.mutation(api.payments.pay, { id, card: "declined" })).rejects.toThrow("Nothing was taken")
+    await expect(ben.mutation(api.payments.pay, { id, card: "declined", priceKobo: 500_000 })).rejects.toThrow("Nothing was taken")
     expect(await view(ben, id)).toMatchObject({ isGoing: false, ticket: null, spotsLeft: 3 })
     expect(await payments()).toEqual([])
   })
@@ -105,7 +105,7 @@ describe("getting your money back", () => {
     vi.setSystemTime(DAY_BEFORE)
     await ben.mutation(api.outings.leave, { id })
     expect(await view(ben, id)).toMatchObject({ isGoing: false, spotsLeft: 3, ticket: { refundedAt: null } })
-    await ben.mutation(api.payments.pay, { id, card: "declined" }) // Nothing is charged, so no card matters
+    await ben.mutation(api.payments.pay, { id, card: "declined", priceKobo: 500_000 }) // Nothing is charged, so no card matters
     expect(await view(ben, id)).toMatchObject({ isGoing: true })
     expect(await payments()).toHaveLength(1)
   })
@@ -164,7 +164,7 @@ describe("the team", () => {
     for (const [person, message] of [[t, "Log in"], [half, "Finish your profile"], [ben, "Only the Bondii team"]] as const) {
       await expect(person.mutation(api.team.addPaidHangout, plan)).rejects.toThrow(message)
       await expect(person.query(api.team.paidHangouts)).rejects.toThrow(message)
-      if (person !== ben) await expect(person.mutation(api.payments.pay, { id, card: "works" })).rejects.toThrow(message)
+      if (person !== ben) await expect(person.mutation(api.payments.pay, { id, card: "works", priceKobo: 500_000 })).rejects.toThrow(message)
     }
     // A member who adds a price to their own hangout is stopped before anything is saved.
     await expect(ben.mutation(api.outings.propose, plan as never)).rejects.toThrow()
