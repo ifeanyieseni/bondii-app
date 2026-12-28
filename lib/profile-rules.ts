@@ -28,6 +28,22 @@ export const INTERESTS = [
   "Podcasting", "Tech", "Sport", "Road Trips", "Yoga",
 ]
 
+export const AVAILABILITY = [
+  "Mornings", "Afternoons", "Evenings", "Weekdays", "Saturdays", "Sundays after church",
+]
+
+export const HANGOUT_IDEAS = [
+  "Coffee nearby", "Movies", "Food crawl", "Casual walk", "Picnic", "Game night",
+  "Church event", "Beach day", "Art or museum", "Volunteering", "Sports", "Bible study",
+]
+
+export const VIBES = [
+  "Prefers public places", "Open to group hangouts", "Respectful conversations only",
+  "Takes things slowly", "Likes to bring a friend", "No late nights",
+]
+
+export const MAX_ABOUT = 300
+
 const fullNameRule = z
   .string()
   .trim()
@@ -51,6 +67,15 @@ function yearsAgo(years: number) {
   return `${Number(today.slice(0, 4)) - years}${today.slice(4)}`
 }
 
+/** Any number of the choices on offer, each one once. */
+const someOf = (choices: string[], message: string) =>
+  z
+    .array(z.string().refine((item) => choices.includes(item), message))
+    .transform((items) => [...new Set(items)])
+
+// A phone number, link or username. Everyone can read a profile, scammers included.
+const CONTACT_DETAILS = /(\+?\d[\s().-]*){10,}|https?:|www\.|\bwa\.me\b|\w\.(com|net|org|ng|co)\b|@\w{2,}/i
+
 const editableAnswers = z.object({
   fullName: fullNameRule,
   gender: genderRule,
@@ -64,9 +89,7 @@ const editableAnswers = z.object({
     message: "Select your country",
   }),
   region: z.string().trim().min(1, "Tell us your state or region").max(80, "That region is too long"),
-  interests: z
-    .array(z.string().refine((item) => INTERESTS.includes(item), "Select from the interests shown"))
-    .transform((items) => [...new Set(items)]),
+  interests: someOf(INTERESTS, "Select from the interests shown"),
   lookingFor: z.enum(["companionship", "group_hangout", "serious_connection", "casual_dating"], {
     message: "Select what you are looking for",
   }),
@@ -83,13 +106,34 @@ export type ProfileInput = z.input<typeof profileRules>
 export type ProfileValues = z.output<typeof profileRules>
 
 /** What can change after sign-up. The birthday can't, so nobody can change their age. */
-export const profileEditRules = editableAnswers.refine(isRealRegion, regionError)
+export const profileEditRules = editableAnswers
+  .extend({
+    about: z
+      .string()
+      .trim()
+      .max(MAX_ABOUT, `Use ${MAX_ABOUT} characters or fewer`)
+      .refine((text) => !CONTACT_DETAILS.test(text), {
+        message: "Leave out phone numbers, links and usernames, because every member can read this",
+      })
+      .optional()
+      .transform((text) => text || undefined),
+    availability: someOf(AVAILABILITY, "Select from the times shown").default([]),
+    hangoutIdeas: someOf(HANGOUT_IDEAS, "Select from the ideas shown").default([]),
+    vibe: someOf(VIBES, "Select from the choices shown").default([]),
+  })
+  .refine(isRealRegion, regionError)
 export type ProfileEditInput = z.input<typeof profileEditRules>
 export type ProfileEditValues = z.output<typeof profileEditRules>
 
-/** What sign-up leaves for later, in words for a sentence. Empty once it is all there. */
-export function missingAnswers(profile: { occupation?: string; interests: string[]; photos: unknown[] }) {
+/** What sign-up leaves for later, most useful first. Empty once it is all there. */
+export function missingAnswers(profile: {
+  about?: string
+  occupation?: string
+  interests: string[]
+  photos: unknown[]
+}) {
   return [
+    !profile.about && "a little about you",
     profile.interests.length === 0 && "your interests",
     !profile.occupation && "what you do",
     profile.photos.length < 2 && "another photo",

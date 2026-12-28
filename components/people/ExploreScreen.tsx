@@ -2,11 +2,10 @@
 
 import { Heart, X } from "lucide-react"
 import Link from "next/link"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { api } from "@/convex/_generated/api"
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader"
 import { useChoose } from "@/components/people/ChoiceProvider"
-import { ExploreFilter, NO_FILTERS, OLDEST, type Filters } from "@/components/people/ExploreFilter"
+import { ExploreFilter } from "@/components/people/ExploreFilter"
 import { PersonTile } from "@/components/people/PersonTile"
 import { Button } from "@/components/ui/button"
 import {
@@ -17,61 +16,29 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
-import { STATES_BY_COUNTRY } from "@/lib/locations"
 import { revealClassName } from "@/lib/motion"
-import { MINIMUM_AGE } from "@/lib/profile-rules"
+import { isSameFilter, NO_FILTERS, toQuery, usePeopleFilter } from "@/lib/people-filter"
 import { useMemberPages } from "@/lib/use-member-query"
 import { cn } from "@/lib/utils"
 
 const PAGE_SIZE = 20
 
-const ageFrom = (value: string | null, fallback: number) => {
-  const age = Number(value)
-  return Number.isInteger(age) && age >= MINIMUM_AGE && age <= OLDEST ? age : fallback
-}
-
 export function ExploreScreen() {
-  const router = useRouter()
-  const pathname = usePathname()
-  const params = useSearchParams()
-  const country = params.get("country") ?? ""
-  const region = params.get("state") ?? ""
-  // Kept in the address, so coming back from a profile keeps the filter.
-  const filters: Filters = {
-    gender: params.get("show") ?? "",
-    country,
-    region: STATES_BY_COUNTRY[country]?.includes(region) ? region : "",
-    ages: [ageFrom(params.get("from"), MINIMUM_AGE), ageFrom(params.get("to"), OLDEST)],
-  }
-  const [minAge, maxAge] = filters.ages
-  const handleFilter = ({ gender, country, region, ages }: Filters) => {
-    const next = new URLSearchParams()
-    if (gender) next.set("show", gender)
-    if (country) next.set("country", country)
-    if (region) next.set("state", region)
-    if (ages[0] !== MINIMUM_AGE) next.set("from", String(ages[0]))
-    if (ages[1] !== OLDEST) next.set("to", String(ages[1]))
-    router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false })
-  }
+  const { filters, setFilters } = usePeopleFilter()
+  const args = toQuery(filters)
 
   return (
     <div className="flex flex-col">
       <DashboardHeader
         title="Explore"
-        action={<ExploreFilter filters={filters} onChange={handleFilter} />}
+        action={<ExploreFilter filters={filters} onChange={setFilters} />}
       />
       <main className="px-6 pt-4 pb-32 text-foreground">
         <PeopleGrid
-          key={params.toString()} // A new filter starts from the first page again
-          isFiltered={params.size > 0}
-          onClear={() => handleFilter(NO_FILTERS)}
-          args={{
-            gender: filters.gender || undefined,
-            country: filters.country || undefined,
-            region: filters.region || undefined,
-            minAge,
-            maxAge: maxAge === OLDEST ? undefined : maxAge,
-          }}
+          key={JSON.stringify(args)} // A new filter starts from the first page again
+          isFiltered={!isSameFilter(filters, NO_FILTERS)}
+          onClear={() => setFilters(NO_FILTERS)}
+          args={args}
         />
       </main>
     </div>
@@ -79,7 +46,7 @@ export function ExploreScreen() {
 }
 
 interface PeopleGridProps {
-  args: { gender?: string; country?: string; region?: string; minAge: number; maxAge?: number }
+  args: ReturnType<typeof toQuery>
   isFiltered: boolean
   onClear: () => void
 }
@@ -119,7 +86,7 @@ function PeopleGrid({ args, isFiltered, onClear }: PeopleGridProps) {
             <Button type="button" variant="outline" onClick={onClear}>Clear filter</Button>
           ) : (
             <Button asChild variant="outline">
-              <Link href="/dashboard">See communities</Link>
+              <Link href="/group">See communities</Link>
             </Button>
           )}
         </EmptyContent>

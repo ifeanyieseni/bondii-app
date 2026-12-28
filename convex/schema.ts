@@ -37,6 +37,11 @@ export default defineSchema({
     region: v.string(),
     interests: v.array(v.string()), // Empty until they choose some
     lookingFor: v.string(),
+    // Asked for on the edit page, so these are missing until its first save.
+    about: v.optional(v.string()),
+    availability: v.optional(v.array(v.string())),
+    hangoutIdeas: v.optional(v.array(v.string())),
+    vibe: v.optional(v.array(v.string())),
     photoIds: v.array(v.id("_storage")), // Approved, so anyone may see them. The first is the main one
     pendingPhotoIds: v.optional(v.array(v.id("_storage"))), // Only for the owner and the team
     photoNote: v.optional(v.string()), // Why the team turned the last photo down

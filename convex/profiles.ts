@@ -20,13 +20,25 @@ const editableAnswers = {
   interests: v.array(v.string()),
   lookingFor: v.string(),
 }
+const editPageAnswers = {
+  about: v.optional(v.string()),
+  availability: v.array(v.string()),
+  hangoutIdeas: v.array(v.string()),
+  vibe: v.array(v.string()),
+}
 // Pages opened before the phone number was dropped still send one. It is not kept.
 const sentAnswers = { ...editableAnswers, phoneNumber: v.optional(v.string()) }
 
-function refuseExplicit(profile: { fullName: string; occupation?: string; region: string }) {
-  const words = `${profile.fullName} ${profile.occupation ?? ""} ${profile.region}`
-  if (isExplicit(words) || isSuggestive(words)) {
-    fail("Your profile breaks our community guidelines. Change your name, work or region")
+function refuseExplicit(profile: {
+  fullName: string
+  about?: string
+  occupation?: string
+  region: string
+}) {
+  const { fullName, about = "", occupation = "", region } = profile
+  // Apart, so the end of one answer and the start of the next never read as one phrase.
+  if ([fullName, about, occupation, region].some((text) => isExplicit(text) || isSuggestive(text))) {
+    fail("Your profile breaks our community guidelines. Change what you wrote and save again")
   }
 }
 
@@ -81,6 +93,7 @@ export const mine = query({
   args: {},
   returns: v.object({
     ...editableAnswers,
+    ...editPageAnswers,
     birthDate: v.string(),
     photos: v.array(
       v.object({ id: v.id("_storage"), url: v.union(v.string(), v.null()), isApproved: v.boolean() })
@@ -98,6 +111,10 @@ export const mine = query({
       region: me.region,
       interests: me.interests,
       lookingFor: me.lookingFor,
+      about: me.about,
+      availability: me.availability ?? [],
+      hangoutIdeas: me.hangoutIdeas ?? [],
+      vibe: me.vibe ?? [],
       photos: await Promise.all(
         allPhotoIds(me).map(async (id) => ({
           id,
@@ -111,7 +128,7 @@ export const mine = query({
 })
 
 export const update = mutation({
-  args: sentAnswers,
+  args: { ...sentAnswers, ...v.object(editPageAnswers).partial().fields },
   returns: v.null(),
   handler: async (ctx, answers) => {
     const me = await requireMember(ctx)
@@ -120,9 +137,9 @@ export const update = mutation({
     if (!checked.success) fail(checked.error.issues[0].message)
     const profile = checked.data
     refuseExplicit(profile)
-    // Named here so that clearing it, and the old phone number, really removes them.
-    const { occupation } = profile
-    await ctx.db.patch("profiles", me._id, { ...profile, occupation, phone: undefined })
+    // Named here so that clearing them, and the old phone number, really removes them.
+    const { about, occupation } = profile
+    await ctx.db.patch("profiles", me._id, { ...profile, about, occupation, phone: undefined })
     return null
   },
 })

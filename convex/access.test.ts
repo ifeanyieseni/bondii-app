@@ -274,9 +274,13 @@ describe("profiles", () => {
     expect(row).not.toHaveProperty("phone")
     expect(row).not.toHaveProperty("occupation")
     const mine = await ada.query(api.profiles.mine)
-    expect(missingAnswers(mine)).toEqual(["your interests", "what you do", "another photo"])
+    expect(missingAnswers(mine)).toEqual([
+      "a little about you", "your interests", "what you do", "another photo",
+    ])
     const seen = await ada.query(api.people.get, { id: await idOf(ada) })
-    expect(seen).toMatchObject({ occupation: null, interests: [] })
+    expect(seen).toMatchObject({
+      occupation: null, interests: [], about: null, availability: [], hangoutIdeas: [], vibe: [],
+    })
   })
 
   test("accept someone on their 18th birthday", async () => {

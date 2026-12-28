@@ -7,7 +7,7 @@ export default async function CommunityPage({ params }: { params: Promise<{ id: 
   const { id } = await params
   return (
     <main className="flex flex-col gap-4 px-6 pt-safe-4 pb-32 text-foreground">
-      <BackButton fallbackHref="/dashboard" />
+      <BackButton fallbackHref="/group" />
       <CommunityDetails id={id} />
     </main>
   )

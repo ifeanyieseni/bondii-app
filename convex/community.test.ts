@@ -123,6 +123,21 @@ describe("finding people", () => {
     expect(await explore(ada, { country: "Nigeria", region: "Oyo" })).toEqual([])
   })
 
+  test("For you puts shared interests first, but never someone further away", async () => {
+    const ada = await member("ada@example.com", { interests: ["Cooking", "Chess", "Art"] })
+    const people: [string, string, string[]][] = [
+      ["Two", "Lagos", ["Chess", "Art"]],
+      ["Far", "Enugu", ["Cooking", "Chess", "Art"]],
+      ["None", "Lagos", ["Tech"]],
+      ["One", "Lagos", ["Tech", "Art"]],
+    ]
+    for (const [name, region, interests] of people) {
+      await member(`${name}@example.com`, { fullName: `${name} Test`, region, interests })
+    }
+    expect(await explore(ada, { forYou: true })).toEqual(["Two", "One", "None", "Far"])
+    expect(await explore(ada)).toEqual(["One", "None", "Two", "Far"])
+  })
+
   test("moving to another state changes who comes first", async () => {
     const { ada, adaId } = await pair()
     await member("emeka@example.com", { fullName: "Emeka Test", region: "Enugu" })

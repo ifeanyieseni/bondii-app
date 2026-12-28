@@ -6,7 +6,7 @@ import { limitTo } from "./model/limits"
 import { pageOfNearest } from "./model/nearby"
 import { findChoice, findVisible, likeEachOther, personCard, toCard } from "./model/people"
 import { findDirectRoom, openDirectRoom } from "./model/rooms"
-import { ageOn } from "../lib/people"
+import { ageOn, inCommon } from "../lib/people"
 
 /**
  * Members to meet: your state first, then your country, then everyone else, and the
@@ -21,9 +21,10 @@ export const list = query({
     region: v.optional(v.string()), // Only together with its country
     minAge: v.optional(v.number()),
     maxAge: v.optional(v.number()),
+    forYou: v.optional(v.boolean()), // In each page, those who share your interests come first
   },
   returns: paginationResultValidator(personCard),
-  handler: async (ctx, { paginationOpts, gender, country, region, minAge, maxAge }) => {
+  handler: async (ctx, { paginationOpts, gender, country, region, minAge, maxAge, forYou }) => {
     const me = await requireMember(ctx)
     const result = await pageOfNearest(ctx, me, { country, region }, paginationOpts)
     const page = []
@@ -37,6 +38,10 @@ export const list = query({
       if ((await findVisible(ctx, me.userId, profile.userId)) === null) continue
       page.push(await toCard(ctx, profile))
     }
+    if (forYou) {
+      const shared = (card: { interests: string[] }) => inCommon(card.interests, me.interests).length
+      page.sort((one, other) => shared(other) - shared(one))
+    }
     return { ...result, page }
   },
 })
@@ -44,6 +49,10 @@ export const list = query({
 const personDetails = personCard.extend({
   occupation: v.union(v.string(), v.null()),
   lookingFor: v.string(),
+  about: v.union(v.string(), v.null()),
+  availability: v.array(v.string()),
+  hangoutIdeas: v.array(v.string()),
+  vibe: v.array(v.string()),
   photoUrls: v.array(v.string()),
   isMe: v.boolean(),
   liked: v.boolean(),
@@ -68,6 +77,10 @@ export const get = query({
       ...(await toCard(ctx, profile)),
       occupation: profile.occupation ?? null,
       lookingFor: profile.lookingFor,
+      about: profile.about ?? null,
+      availability: profile.availability ?? [],
+      hangoutIdeas: profile.hangoutIdeas ?? [],
+      vibe: profile.vibe ?? [],
       photoUrls: photos.filter((url) => url !== null),
       isMe: userId === me.userId,
       liked,

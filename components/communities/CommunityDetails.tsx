@@ -59,7 +59,7 @@ export function CommunityDetails({ id }: { id: string }) {
         </EmptyHeader>
         <EmptyContent>
           <Button asChild variant="outline">
-            <Link href="/dashboard">See communities</Link>
+            <Link href="/group">See communities</Link>
           </Button>
         </EmptyContent>
       </Empty>

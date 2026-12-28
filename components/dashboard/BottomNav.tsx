@@ -1,16 +1,16 @@
 "use client"
 
-import { Binoculars, CalendarDays, Heart, Home, MessageSquare } from "lucide-react"
+import { Binoculars, Heart, Home, MessageSquare, UsersRound, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { api } from "@/convex/_generated/api"
 import { useMemberQuery } from "@/lib/use-member-query"
 
 const CHATS = "/chats"
-const ITEMS = [
+const ITEMS: { icon: LucideIcon; label: string; href: string; inside?: string[] }[] = [
   { icon: Home, label: "Home", href: "/dashboard" },
   { icon: Binoculars, label: "Explore", href: "/explore" },
-  { icon: CalendarDays, label: "Outings", href: "/outings" },
+  { icon: UsersRound, label: "Group", href: "/group", inside: ["/communities/", "/outings/"] },
   { icon: Heart, label: "Loved", href: "/loved" },
   { icon: MessageSquare, label: "Chat", href: CHATS },
 ]
@@ -25,8 +25,8 @@ export function BottomNav() {
       // Closer together on narrow phones, where the full width doesn't fit.
       className="fixed inset-x-0 bottom-safe-6 z-50 mx-auto flex w-fit items-center gap-1 rounded-full border border-white/5 bg-zinc-900/60 p-2 shadow-2xl backdrop-blur-xl min-[400px]:gap-3 min-[400px]:px-4"
     >
-      {ITEMS.map(({ icon: Icon, label, href }) => {
-        if (pathname === href || pathname.startsWith(`${href}/`)) {
+      {ITEMS.map(({ icon: Icon, label, href, inside = [] }) => {
+        if ([`${href}/`, ...inside].some((start) => `${pathname}/`.startsWith(start))) {
           return (
             <Link
               key={href}

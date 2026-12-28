@@ -169,6 +169,24 @@ describe("editing a profile", () => {
     expect(await ada.query(api.profiles.mine)).toMatchObject({ fullName: "Ada New", country: "Ghana", birthDate })
   })
 
+  test("shows other members the new details, and clears them again", async () => {
+    const ada = await member("ada@example.com")
+    const ben = await member("ben@example.com")
+    const details = {
+      about: "Calm and curious.Me and my guitar, since 2024-2025.",
+      availability: ["Evenings", "Evenings", "Saturdays"],
+      hangoutIdeas: ["Picnic"],
+      vibe: ["Prefers public places"],
+    }
+    const seen = async () => await ben.query(api.people.get, { id: await idOf(ada) })
+    await ada.mutation(api.profiles.update, { ...edits, ...details })
+    const saved = { ...details, availability: ["Evenings", "Saturdays"] }
+    expect(await seen()).toMatchObject(saved)
+    expect(await ada.query(api.profiles.mine)).toMatchObject(saved)
+    await ada.mutation(api.profiles.update, { ...edits, about: "  " })
+    expect(await seen()).toMatchObject({ about: null, availability: [], hangoutIdeas: [], vibe: [] })
+  })
+
   test("removes an old phone number, and an occupation that was cleared", async () => {
     const ada = await member("ada@example.com")
     const userId = await idOf(ada)
@@ -184,6 +202,12 @@ describe("editing a profile", () => {
   test.each([
     ["a state from another country", { region: "Accra" }, "Select your state"],
     ["explicit words", { occupation: "Selling nudes" }, "community guidelines"],
+    ["explicit words about yourself", { about: "Ask me for nudes" }, "community guidelines"],
+    ["a phone number about yourself", { about: "Call 0801 234-5678 9" }, "Leave out phone numbers"],
+    ["a link about yourself", { about: "Find me on instagram.com/ada" }, "Leave out phone numbers"],
+    ["a username about yourself", { about: "IG @ada_writes" }, "Leave out phone numbers"],
+    ["too many words about yourself", { about: "a".repeat(301) }, "300 characters"],
+    ["a time that isn't offered", { availability: ["Midnight"] }, "times shown"],
   ])("refuses %s", async (_case, change, message) => {
     const ada = await member("ada@example.com")
     await expect(ada.mutation(api.profiles.update, { ...edits, ...change })).rejects.toThrow(message)

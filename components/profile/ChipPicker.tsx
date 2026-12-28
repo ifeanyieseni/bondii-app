@@ -1,34 +1,34 @@
 "use client"
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { INTERESTS } from "@/lib/profile-rules"
-import { cn } from "@/lib/utils"
 
-interface InterestPickerProps {
+interface ChipPickerProps {
+  label: string
+  options: string[]
   selected: string[]
-  onChange: (interests: string[]) => void
-  className?: string
+  onChange: (selected: string[]) => void
 }
 
-export function InterestPicker({ selected, onChange, className }: InterestPickerProps) {
+/** Choose any number of short answers. */
+export function ChipPicker({ label, options, selected, onChange }: ChipPickerProps) {
   return (
     <ToggleGroup
       type="multiple"
       variant="outline"
       size="lg"
       spacing={3}
-      aria-label="Interests"
+      aria-label={label}
       value={selected}
       onValueChange={onChange}
-      className={cn("w-full flex-wrap", className)}
+      className="w-full flex-wrap"
     >
-      {INTERESTS.map((interest) => (
+      {options.map((option) => (
         <ToggleGroupItem
-          key={interest}
-          value={interest}
+          key={option}
+          value={option}
           className="border-brand-gold/50 data-[state=on]:border-brand-gold data-[state=on]:bg-brand-gold data-[state=on]:text-black"
         >
-          {interest}
+          {option}
         </ToggleGroupItem>
       ))}
     </ToggleGroup>

@@ -23,12 +23,8 @@ import {
 } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
 import { COUNTRIES, STATES_BY_COUNTRY } from "@/lib/locations"
+import { NO_FILTERS, OLDEST, type Filters } from "@/lib/people-filter"
 import { MINIMUM_AGE } from "@/lib/profile-rules"
-
-/** The slider's top end means "this age or older". */
-export const OLDEST = 70
-export const NO_FILTERS = { gender: "", country: "", region: "", ages: [MINIMUM_AGE, OLDEST] }
-export type Filters = typeof NO_FILTERS
 
 const SHOW = [
   { id: "", label: "Everyone" },
@@ -40,9 +36,11 @@ const ANY = "any"
 interface ExploreFilterProps {
   filters: Filters
   onChange: (filters: Filters) => void
+  /** Off where the place is already settled, such as people in your own state. */
+  hasPlace?: boolean
 }
 
-export function ExploreFilter({ filters, onChange }: ExploreFilterProps) {
+export function ExploreFilter({ filters, onChange, hasPlace = true }: ExploreFilterProps) {
   const [isOpen, setIsOpen] = useState(false)
   // Nothing changes behind the dialog until "Show people" is pressed.
   const [draft, setDraft] = useState(filters)
@@ -84,23 +82,27 @@ export function ExploreFilter({ filters, onChange }: ExploreFilterProps) {
               </Button>
             ))}
           </div>
-          <PlaceSelect
-            label="Country"
-            anyLabel="Anywhere"
-            options={COUNTRIES}
-            value={draft.country}
-            onChange={(country) => setDraft({ ...draft, country, region: "" })}
-          />
-          {/* Other countries have no list to pick from, because members type their own region. */}
-          {(!draft.country || states) && (
-            <PlaceSelect
-              label="State"
-              anyLabel={draft.country ? "All states" : "Choose a country first"}
-              options={states ?? []}
-              value={draft.region}
-              onChange={(region) => setDraft({ ...draft, region })}
-              disabled={!states}
-            />
+          {hasPlace && (
+            <>
+              <PlaceSelect
+                label="Country"
+                anyLabel="Anywhere"
+                options={COUNTRIES}
+                value={draft.country}
+                onChange={(country) => setDraft({ ...draft, country, region: "" })}
+              />
+              {/* Other countries have no list to pick from, because members type their own region. */}
+              {(!draft.country || states) && (
+                <PlaceSelect
+                  label="State"
+                  anyLabel={draft.country ? "All states" : "Choose a country first"}
+                  options={states ?? []}
+                  value={draft.region}
+                  onChange={(region) => setDraft({ ...draft, region })}
+                  disabled={!states}
+                />
+              )}
+            </>
           )}
           <div className="flex flex-col gap-3">
             <div className="flex justify-between gap-2">

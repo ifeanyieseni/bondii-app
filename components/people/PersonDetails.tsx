@@ -2,7 +2,6 @@
 
 import { Heart, MessageSquare, Pencil, X } from "lucide-react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { api } from "@/convex/_generated/api"
 import { useChoose } from "@/components/people/ChoiceProvider"
 import { PersonMenu } from "@/components/people/PersonMenu"
@@ -20,14 +19,17 @@ import {
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { revealClassName } from "@/lib/motion"
+import { formatInCommon, inCommon } from "@/lib/people"
 import { LOOKING_FOR } from "@/lib/profile-rules"
+import { useGoBack } from "@/lib/use-go-back"
 import { useMemberQuery } from "@/lib/use-member-query"
 import { cn } from "@/lib/utils"
 
 export function PersonDetails({ id }: { id: string }) {
-  const router = useRouter()
+  const goBack = useGoBack("/explore")
   const choose = useChoose()
   const person = useMemberQuery(api.people.get, { id })
+  const myInterests = useMemberQuery(api.profiles.mine, {})?.interests ?? []
 
   if (person === undefined) {
     return (
@@ -61,16 +63,26 @@ export function PersonDetails({ id }: { id: string }) {
   }
 
   const lookingFor = LOOKING_FOR.find((item) => item.id === person.lookingFor)?.label
+  const shared = person.isMe ? null : formatInCommon(inCommon(person.interests, myInterests).length)
+  const lists = [
+    { title: "Interests", items: person.interests },
+    { title: "Usually free", items: person.availability },
+    { title: "Hangout ideas", items: person.hangoutIdeas },
+    { title: "Safety and vibe", items: person.vibe },
+  ]
   const handlePass = async () => {
     await choose(person, "pass")
-    router.push("/explore")
+    goBack()
   }
 
   return (
     <main className={cn("flex min-h-svh flex-col gap-6 px-6 pt-safe-4 text-foreground", revealClassName)}>
       <div className="flex items-center justify-between gap-4">
         <BackButton fallbackHref="/explore" />
-        {!person.isMe && <PersonMenu person={person} />}
+        <h1 className="min-w-0 truncate font-semibold">
+          {person.isMe ? "Your profile" : `${person.name}'s profile`}
+        </h1>
+        {person.isMe ? <span className="size-10" /> : <PersonMenu person={person} />}
       </div>
 
       {person.isMe && (
@@ -118,31 +130,41 @@ export function PersonDetails({ id }: { id: string }) {
         )}
       </div>
 
-      <div className="flex flex-col gap-0.5">
-        <h1 className="text-h2 break-words">{person.name}, {person.age}</h1>
-        {person.occupation && (
-          <p className="text-sm break-words text-muted-foreground">{person.occupation}</p>
-        )}
-        <p className="text-sm break-words text-muted-foreground">{person.area}</p>
+      <div className="flex items-end justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="text-h2 break-words">{person.name}, {person.age}</h2>
+          {person.occupation && (
+            <p className="text-sm break-words text-muted-foreground">{person.occupation}</p>
+          )}
+          <p className="text-sm break-words text-muted-foreground">{person.area}</p>
+        </div>
+        {shared && <Badge variant="secondary">{shared}</Badge>}
       </div>
 
-      {lookingFor && (
+      {person.about && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold">Looking for</h2>
-          <p className="text-sm text-muted-foreground">{lookingFor}</p>
+          <h2 className="text-sm font-semibold">About me</h2>
+          <p className="text-sm break-words whitespace-pre-line text-muted-foreground">{person.about}</p>
         </section>
       )}
 
-      {person.interests.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold">Interests</h2>
+      {lists.map(({ title, items }) => items.length > 0 && (
+        <section key={title} className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold">{title}</h2>
           <ul className="flex flex-wrap gap-2">
-            {person.interests.map((interest) => (
-              <li key={interest}>
-                <Badge variant="outline">{interest}</Badge>
+            {items.map((item) => (
+              <li key={item}>
+                <Badge variant="outline">{item}</Badge>
               </li>
             ))}
           </ul>
+        </section>
+      ))}
+
+      {lookingFor && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold">What I&apos;m looking for</h2>
+          <p className="text-sm text-muted-foreground">{lookingFor}</p>
         </section>
       )}
 

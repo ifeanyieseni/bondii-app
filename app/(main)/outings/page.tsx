@@ -1,15 +1,6 @@
-import { DashboardHeader } from "@/components/dashboard/DashboardHeader"
-import { OutingList } from "@/components/outings/OutingList"
+import { redirect } from "next/navigation"
 
-export const metadata = { title: "Outings | Bondii" }
-
+/** Outings are a tab of the Group page now. Keeps old links working. */
 export default function OutingsPage() {
-  return (
-    <div className="flex flex-col">
-      <DashboardHeader title="Outings" />
-      <main className="px-6 pt-4 pb-32 text-foreground">
-        <OutingList />
-      </main>
-    </div>
-  )
+  redirect("/group?show=outings")
 }

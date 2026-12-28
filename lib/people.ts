@@ -9,3 +9,13 @@ export function ageOn(birthDate: string, now: number) {
 export function firstName(fullName: string) {
   return fullName.trim().split(/\s+/)[0]
 }
+
+/** What two people both chose, in the first one's order. */
+export const inCommon = (theirs: string[], mine: string[]) =>
+  theirs.filter((item) => mine.includes(item))
+
+/** "3 interests in common", or nothing when there are none. */
+export function formatInCommon(count: number) {
+  if (count === 0) return null
+  return `${count} ${count === 1 ? "interest" : "interests"} in common`
+}

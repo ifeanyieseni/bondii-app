@@ -52,7 +52,7 @@ export function OutingDetails({ id }: { id: string }) {
         </EmptyHeader>
         <EmptyContent>
           <Button asChild variant="outline">
-            <Link href="/outings">See all outings</Link>
+            <Link href="/group?show=outings">See all outings</Link>
           </Button>
         </EmptyContent>
       </Empty>

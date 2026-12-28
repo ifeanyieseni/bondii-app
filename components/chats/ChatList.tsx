@@ -61,7 +61,7 @@ export function ChatList() {
         </EmptyHeader>
         <EmptyContent>
           <Button asChild>
-            <Link href="/dashboard">Join a community</Link>
+            <Link href="/group">Join a community</Link>
           </Button>
         </EmptyContent>
       </Empty>

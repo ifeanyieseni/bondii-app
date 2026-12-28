@@ -1,6 +1,7 @@
-import { redirect } from "next/navigation"
+import { GroupScreen } from "@/components/group/GroupScreen"
 
-/** Group hangouts are now outings. Keeps old links working. */
+export const metadata = { title: "Group | Bondii" }
+
 export default function GroupPage() {
-  redirect("/outings")
+  return <GroupScreen />
 }

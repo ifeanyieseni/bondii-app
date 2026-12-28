@@ -8,7 +8,7 @@ import { useState } from "react"
 import { Controller, useForm, useWatch, type Control, type FieldPath } from "react-hook-form"
 import { api } from "@/convex/_generated/api"
 import { DeleteAccount } from "@/components/profile/DeleteAccount"
-import { InterestPicker } from "@/components/profile/InterestPicker"
+import { ChipPicker } from "@/components/profile/ChipPicker"
 import { PhotoManager } from "@/components/profile/PhotoManager"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
@@ -22,16 +22,31 @@ import {
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Textarea } from "@/components/ui/textarea"
 import { COUNTRIES, STATES_BY_COUNTRY } from "@/lib/locations"
 import {
+  AVAILABILITY,
   GENDERS,
+  HANGOUT_IDEAS,
+  INTERESTS,
   LOOKING_FOR,
+  MAX_ABOUT,
   profileEditRules,
   type ProfileEditInput,
   type ProfileEditValues,
+  VIBES,
 } from "@/lib/profile-rules"
 import { useBusy } from "@/lib/use-busy"
 import { useMemberQuery } from "@/lib/use-member-query"
+
+/** Answers where you choose as many as you like. */
+const CHIP_FIELDS = [
+  { name: "interests", label: "Interests", options: INTERESTS },
+  { name: "availability", label: "When you're usually free", options: AVAILABILITY },
+  { name: "hangoutIdeas", label: "Hangout ideas", options: HANGOUT_IDEAS },
+  { name: "vibe", label: "Safety and vibe", options: VIBES },
+] as const
+type ChipField = (typeof CHIP_FIELDS)[number]["name"]
 
 type MyProfile = FunctionReturnType<typeof api.profiles.mine>
 
@@ -84,7 +99,11 @@ function ProfileForm({ profile }: { profile: MyProfile }) {
       occupation: profile.occupation ?? "",
       country: profile.country,
       region: profile.region,
+      about: profile.about ?? "",
       interests: profile.interests,
+      availability: profile.availability,
+      hangoutIdeas: profile.hangoutIdeas,
+      vibe: profile.vibe,
       lookingFor: profile.lookingFor as ProfileEditInput["lookingFor"],
     },
   })
@@ -99,6 +118,22 @@ function ProfileForm({ profile }: { profile: MyProfile }) {
   return (
     <form noValidate onSubmit={handleSubmit(onSubmit)} onChange={() => setIsSaved(false)} className="flex flex-col gap-6">
       <h2 className="text-sm font-semibold">Your details</h2>
+
+      <Field data-invalid={!!errors.about}>
+        <FieldLabel htmlFor="about">About me</FieldLabel>
+        <Textarea
+          {...register("about")}
+          id="about"
+          rows={4}
+          maxLength={MAX_ABOUT}
+          placeholder="What you enjoy, what matters to you, what makes you laugh"
+          aria-invalid={!!errors.about}
+        />
+        <FieldDescription>
+          Up to {MAX_ABOUT} characters. Leave out phone numbers, links and usernames.
+        </FieldDescription>
+        <FieldError errors={[errors.about]} />
+      </Field>
 
       <Field data-invalid={!!errors.fullName}>
         <FieldLabel htmlFor="fullName">Full name</FieldLabel>
@@ -157,23 +192,28 @@ function ProfileForm({ profile }: { profile: MyProfile }) {
 
       <SelectField control={control} name="lookingFor" label="Looking for" options={LOOKING_FOR} />
 
-      <Controller
-        control={control}
-        name="interests"
-        render={({ field }) => (
-          <Field data-invalid={!!errors.interests}>
-            <h2 className="text-sm font-semibold">Interests</h2>
-            <InterestPicker
-              selected={field.value}
-              onChange={(interests) => {
-                setIsSaved(false)
-                field.onChange(interests)
-              }}
-            />
-            <FieldError errors={[errors.interests].flat()} />
-          </Field>
-        )}
-      />
+      {CHIP_FIELDS.map(({ name, label, options }) => (
+        <Controller
+          key={name}
+          control={control}
+          name={name}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <h2 className="text-sm font-semibold">{label}</h2>
+              <ChipPicker
+                label={label}
+                options={options}
+                selected={field.value ?? []}
+                onChange={(selected) => {
+                  setIsSaved(false)
+                  field.onChange(selected)
+                }}
+              />
+              <FieldError errors={[fieldState.error].flat()} />
+            </Field>
+          )}
+        />
+      ))}
 
       <div className="flex flex-col gap-3">
         {error && <FieldError>{error}</FieldError>}
@@ -188,7 +228,7 @@ function ProfileForm({ profile }: { profile: MyProfile }) {
 
 interface SelectFieldProps {
   control: Control<ProfileEditInput, unknown, ProfileEditValues>
-  name: Exclude<FieldPath<ProfileEditInput>, "interests" | `interests.${number}`>
+  name: Exclude<FieldPath<ProfileEditInput>, ChipField | `${ChipField}.${number}`>
   label: string
   options: readonly { id: string; label: string }[]
   placeholder?: string
