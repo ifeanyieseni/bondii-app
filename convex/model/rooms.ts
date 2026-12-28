@@ -1,7 +1,8 @@
 import type { Doc, Id } from "../_generated/dataModel"
 import type { MutationCtx, QueryCtx } from "../_generated/server"
 import { firstName } from "../../lib/people"
-import { findVisible } from "./people"
+import { fail } from "./access"
+import { findVisible, likeEachOther } from "./people"
 
 type Ctx = QueryCtx | MutationCtx
 export type Community = Extract<Doc<"rooms">, { kind: "community" }>
@@ -55,6 +56,16 @@ export async function findMyRoom(ctx: Ctx, viewerId: Id<"users">, roomId: Id<"ro
   const other = otherId ? await findVisible(ctx, viewerId, otherId) : null
   if (other === null) return null
   return { ...mine, other, name: firstName(other.fullName), memberCount: null }
+}
+
+/** A chat this person may write in. One-to-one, that takes two people who like each other. */
+export async function requireChat(ctx: Ctx, viewerId: Id<"users">, roomId: Id<"rooms">) {
+  const mine = await findMyRoom(ctx, viewerId, roomId)
+  if (mine === null) fail("This chat isn't available")
+  if (mine.other !== null && !(await likeEachOther(ctx, viewerId, mine.other.userId))) {
+    fail("You can chat again when you both like each other")
+  }
+  return mine
 }
 
 /** The one chat between two people, made the first time they like each other. */

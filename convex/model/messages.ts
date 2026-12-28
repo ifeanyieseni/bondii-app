@@ -1,4 +1,4 @@
-import type { Doc } from "../_generated/dataModel"
+import type { Doc, Id } from "../_generated/dataModel"
 import type { MutationCtx } from "../_generated/server"
 import { notify } from "./notify"
 
@@ -8,7 +8,11 @@ const PREVIEW_LENGTH = 120
 export async function postMessage(
   ctx: MutationCtx,
   { room, membership }: { room: Doc<"rooms">; membership: Doc<"roomMembers"> },
-  message: { body: string; questionId?: string }
+  message: {
+    body: string
+    questionId?: string
+    voice?: { storageId: Id<"_storage">; seconds: number }
+  }
 ) {
   const { userId } = membership
   const messageId = await ctx.db.insert("messages", { roomId: room._id, userId, ...message })

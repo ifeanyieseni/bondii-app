@@ -97,7 +97,7 @@ export const report = mutation({
       const isMine = found !== null && (await findMyRoom(ctx, me.userId, found.roomId)) !== null
       const body = isMine ? await wordsIn(ctx, found, userId) : null
       if (found === null || body === null) fail("That message isn't available")
-      message = { roomId: found.roomId, body, messageId }
+      message = { roomId: found.roomId, body, messageId, voice: found.voice }
     }
     await limitTo(ctx, "report", me.userId)
     await ctx.db.insert("reports", {

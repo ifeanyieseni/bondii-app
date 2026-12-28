@@ -32,6 +32,7 @@ describe("who can get in", () => {
   test("visitors and half-finished accounts reach nothing", async () => {
     const roomId = await addCommunity()
     const { adaId: userId } = await pair()
+    const storageId = await addPhoto("audio/mp4")
     const half = await signUp("half@example.com")
     const paginationOpts = FIRST_PAGE
     for (const [person, message] of [
@@ -54,6 +55,8 @@ describe("who can get in", () => {
         () => person.query(api.chats.messages, { roomId, paginationOpts }),
         () => person.mutation(api.chats.send, { roomId, body: "Hi" }),
         () => person.mutation(api.chats.markRead, { roomId }),
+        () => person.mutation(api.voice.createUploadUrl, { roomId }),
+        () => person.mutation(api.voice.send, { roomId, storageId, seconds: 1 }),
         () => person.query(api.game.get, { roomId }),
         () => person.mutation(api.game.answer, { roomId, questionId: "food", answer: null }),
         () => person.mutation(api.safety.block, { userId }),

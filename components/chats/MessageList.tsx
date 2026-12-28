@@ -6,6 +6,7 @@ import Link from "next/link"
 import { Fragment } from "react"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
+import { VoiceNote } from "@/components/chats/VoiceNote"
 import { ChatQuestion } from "@/components/game/ChatQuestion"
 import { PersonMenu } from "@/components/people/PersonMenu"
 import { PersonAvatar } from "@/components/people/PersonPhoto"
@@ -159,15 +160,15 @@ function MessageRow({ message, showAuthor, isCommunity }: MessageRowProps) {
             {author.name}
           </Link>
         )}
-        <p
+        <div
           className={cn(
-            "rounded-2xl px-4 py-2 text-sm break-words whitespace-pre-wrap",
+            "max-w-full rounded-2xl px-4 py-2 text-sm break-words whitespace-pre-wrap",
             isMine ? "rounded-br-sm bg-brand-orange text-black" : "rounded-bl-sm bg-muted"
           )}
         >
           <span className="sr-only">{isMine ? "You: " : `${author.name}: `}</span>
-          {message.body}
-        </p>
+          {message.voice ? <VoiceNote voice={message.voice} /> : message.body}
+        </div>
         <span className="text-xs text-muted-foreground tabular-nums">
           {message._id.startsWith(SENDING) ? "Sending…" : formatTime(message.sentAt)}
         </span>

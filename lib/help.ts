@@ -19,9 +19,9 @@ export const HELP_QUESTIONS = [
       "Don't send anything, however urgent it sounds. Open the chat, tap the menu at the top and choose Report. You can block them there too. They won't be told.",
   },
   {
-    question: "Why can't I send my phone number?",
+    question: "Why can't I send my phone number or a voice note?",
     answer:
-      "In a private chat, phone numbers open 7 days after you both like each other. That gives you time to notice if something is wrong. They are never allowed in a community, because anyone can join one.",
+      "In a private chat, phone numbers and voice notes open 7 days after you both like each other. That gives you time to notice if something is wrong. Neither is allowed in a community, because anyone can join one.",
   },
   {
     question: "Why can't other people see my photo?",

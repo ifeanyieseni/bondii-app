@@ -7,6 +7,7 @@ import { fail } from "./access"
 const limiter = new RateLimiter(components.rateLimiter, {
   uploadPhoto: { kind: "token bucket", rate: 30, period: HOUR },
   sendMessage: { kind: "token bucket", rate: 30, period: MINUTE, capacity: 20 },
+  sendVoice: { kind: "token bucket", rate: 60, period: HOUR, capacity: 20 },
   choosePerson: { kind: "token bucket", rate: 100, period: HOUR },
   joinCommunity: { kind: "token bucket", rate: 30, period: HOUR },
   proposeOuting: { kind: "token bucket", rate: 10, period: DAY },
@@ -24,6 +25,7 @@ const limiter = new RateLimiter(components.rateLimiter, {
 const TOO_MANY = {
   uploadPhoto: "You've added a lot of photos. Try again in a few minutes",
   sendMessage: "You're sending messages very quickly. Wait a few seconds",
+  sendVoice: "You've sent a lot of voice notes. Try again in a few minutes",
   choosePerson: "That's a lot of people at once. Try again in a few minutes",
   joinCommunity: "You've joined or left a lot of communities. Try again in a few minutes",
   proposeOuting: "You've sent a lot of hangouts today. Try again tomorrow",

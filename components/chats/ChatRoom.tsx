@@ -123,7 +123,12 @@ export function ChatRoom({ id }: { id: string }) {
         />
       )}
       {room.canSend ? (
-        <MessageComposer roomId={room.roomId} name={room.name} />
+        <MessageComposer
+          roomId={room.roomId}
+          name={room.name}
+          hasVoice={room.kind === "direct"}
+          voiceOpensAt={room.numbersOpenAt}
+        />
       ) : (
         <p className="px-6 py-4 text-center text-sm text-muted-foreground">
           You can chat again when you both like each other.

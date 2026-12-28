@@ -12,7 +12,7 @@ const DAYS_HIDDEN = 365
 interface SafetyNoteProps {
   roomId: Id<"rooms">
   name: string
-  /** When phone numbers open in this chat. Null once they are. */
+  /** When phone numbers and voice notes open in this chat. Null once they are. */
   numbersOpenAt: number | null
 }
 
@@ -29,7 +29,7 @@ export function SafetyNote({ roomId, name, numbersOpenAt }: SafetyNoteProps) {
           <CardDescription>
             Never send money. Meet in a public place first.
             {numbersOpenAt !== null &&
-              ` To give you both time, phone numbers open on ${formatDay(numbersOpenAt)}.`}
+              ` To give you both time, phone numbers and voice notes open on ${formatDay(numbersOpenAt)}.`}
           </CardDescription>
         </CardHeader>
         <CardFooter className="gap-2">

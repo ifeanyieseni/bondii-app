@@ -10,7 +10,7 @@ import { closeForWords, numbersOpenAt, refusePhoneNumber } from "./model/moderat
 import { isOnlineFor } from "./model/online"
 import { findVisible, likeEachOther } from "./model/people"
 import { mainPhotoUrl } from "./model/photos"
-import { findMyRoom } from "./model/rooms"
+import { findMyRoom, requireChat } from "./model/rooms"
 import { MAX_MESSAGE_LENGTH } from "../lib/chat-rules"
 import { firstName } from "../lib/people"
 
@@ -138,6 +138,7 @@ export const messages = query({
       body: v.string(),
       sentAt: v.number(),
       isMine: v.boolean(),
+      voice: v.union(v.null(), v.object({ url: v.union(v.string(), v.null()), seconds: v.number() })),
       card: v.union(chatCard, v.null()), // Set when the message is a question from the game
       author: v.object({
         userId: v.id("users"),
@@ -178,6 +179,9 @@ export const messages = query({
         body: message.body,
         sentAt: message._creationTime,
         isMine: message.userId === me.userId,
+        voice: message.voice
+          ? { url: await ctx.storage.getUrl(message.voice.storageId), seconds: message.voice.seconds }
+          : null,
         card: await chatCardFor(ctx, message, me.userId),
         author,
       }))
@@ -195,12 +199,7 @@ export const send = mutation({
   returns: v.union(v.literal("sent"), v.literal("closed")),
   handler: async (ctx, args) => {
     const me = await requireMember(ctx)
-    const mine = await findMyRoom(ctx, me.userId, args.roomId)
-    if (mine === null) fail("This chat isn't available")
-    const { room, membership, other } = mine
-    if (other !== null && !(await likeEachOther(ctx, me.userId, other.userId))) {
-      fail("You can chat again when you both like each other")
-    }
+    const { room, membership } = await requireChat(ctx, me.userId, args.roomId)
     const body = args.body.trim()
     if (!body) fail("Type a message first")
     if (body.length > MAX_MESSAGE_LENGTH) {

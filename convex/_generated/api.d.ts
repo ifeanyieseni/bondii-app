@@ -31,6 +31,7 @@ import type * as model_people from "../model/people.js";
 import type * as model_photos from "../model/photos.js";
 import type * as model_rooms from "../model/rooms.js";
 import type * as model_signUpCodes from "../model/signUpCodes.js";
+import type * as model_voice from "../model/voice.js";
 import type * as notifications from "../notifications.js";
 import type * as online from "../online.js";
 import type * as outings from "../outings.js";
@@ -42,6 +43,7 @@ import type * as seed from "../seed.js";
 import type * as signUp from "../signUp.js";
 import type * as team from "../team.js";
 import type * as users from "../users.js";
+import type * as voice from "../voice.js";
 
 import type {
   ApiFromModules,
@@ -73,6 +75,7 @@ declare const fullApi: ApiFromModules<{
   "model/photos": typeof model_photos;
   "model/rooms": typeof model_rooms;
   "model/signUpCodes": typeof model_signUpCodes;
+  "model/voice": typeof model_voice;
   notifications: typeof notifications;
   online: typeof online;
   outings: typeof outings;
@@ -84,6 +87,7 @@ declare const fullApi: ApiFromModules<{
   signUp: typeof signUp;
   team: typeof team;
   users: typeof users;
+  voice: typeof voice;
 }>;
 
 /**

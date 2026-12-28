@@ -9,6 +9,7 @@ import { forgetOnline } from "./model/online"
 import { dropOut, outingsBy } from "./model/outings"
 import { allPhotoIds, deletePhoto } from "./model/photos"
 import { findOutingOf } from "./model/rooms"
+import { eraseMessage } from "./model/voice"
 import { DELETE_WORD } from "../lib/account"
 
 const BATCH = 100
@@ -135,7 +136,7 @@ export const eraseRest = internalMutation({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .take(BATCH)
     for (const message of messages) {
-      await ctx.db.delete("messages", message._id)
+      await eraseMessage(ctx, message)
       const room = await ctx.db.get("rooms", message.roomId)
       if (room?.lastMessage?.messageId === message._id) {
         await ctx.db.patch("rooms", room._id, { lastMessage: undefined })
@@ -167,7 +168,7 @@ async function leaveRoom(ctx: MutationCtx, membership: Doc<"roomMembers">) {
       .query("messages")
       .withIndex("by_room", (q) => q.eq("roomId", roomId))
       .take(BATCH)
-    for (const message of messages) await ctx.db.delete("messages", message._id)
+    for (const message of messages) await eraseMessage(ctx, message)
     if (messages.length === BATCH) return // The next run carries on here.
     for (const { _id } of await answersIn(ctx, roomId)) await ctx.db.delete("gameAnswers", _id)
     const pair = await ctx.db

@@ -8,6 +8,8 @@ const lastMessage = v.object({
   at: v.number(),
 })
 
+const voice = v.object({ storageId: v.id("_storage"), seconds: v.number() })
+
 export const outingStatus = v.union(
   v.literal("pending"), // Waiting for the team. Only the host and the team know about it
   v.literal("declined"), // The host can change it and send it again
@@ -148,9 +150,11 @@ export default defineSchema({
     userId: v.id("users"),
     body: v.string(),
     questionId: v.optional(v.string()), // Shows as a question from the game. See lib/game.ts
+    voice: v.optional(voice), // A recording, only in a one-to-one chat
     removed: v.optional(v.boolean()), // Taken down by the Bondii team
   })
     .index("by_room", ["roomId"])
+    .index("by_voice", ["voice.storageId"])
     .index("by_user", ["userId"]),
 
   // The question game in a one-to-one chat. Answers stay hidden until both are in.
@@ -202,10 +206,13 @@ export default defineSchema({
         roomId: v.id("rooms"),
         body: v.string(),
         messageId: v.optional(v.id("messages")), // Not set when it was never delivered
+        voice: v.optional(voice), // Kept until the report is done, even if the message goes
       })
     ),
     status: v.union(v.literal("open"), v.literal("resolved")),
-  }).index("by_status", ["status"]),
+  })
+    .index("by_status", ["status"])
+    .index("by_voice_and_status", ["message.voice.storageId", "status"]),
 
   // Questions to the Bondii team, and one answer to each.
   helpRequests: defineTable({

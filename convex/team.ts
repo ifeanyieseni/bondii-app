@@ -7,6 +7,7 @@ import * as moderation from "./model/moderation"
 import { notify } from "./model/notify"
 import { scheduleReminder } from "./model/outings"
 import { allPhotoIds, deletePhoto, findPhoto } from "./model/photos"
+import { releaseVoice } from "./model/voice"
 import { HELP_TOPICS, MAX_HELP_LENGTH } from "../lib/help"
 import { ageOn } from "../lib/people"
 import { OUTING_REASONS } from "../lib/outing-rules"
@@ -253,7 +254,11 @@ export const reports = query({
       reason: v.string(),
       details: v.string(),
       reporterName: v.string(),
-      message: v.union(v.null(), v.object({ body: v.string(), canRemove: v.boolean() })),
+      message: v.union(v.null(), v.object({
+          body: v.string(),
+          voice: v.union(v.null(), v.object({ url: v.union(v.string(), v.null()), seconds: v.number() })),
+          canRemove: v.boolean(),
+        })),
       person: v.union(
         v.null(), // They deleted their account
         v.object({
@@ -292,7 +297,16 @@ export const reports = query({
               ? "Bondii's word check"
               : (reporter?.fullName ?? "A former member"),
           message: message
-            ? { body: message.body, canRemove: sent !== null && !sent.removed }
+            ? {
+                body: message.body,
+                voice: message.voice
+                  ? {
+                      url: await ctx.storage.getUrl(message.voice.storageId),
+                      seconds: message.voice.seconds,
+                    }
+                  : null,
+                canRemove: sent !== null && !sent.removed,
+              }
             : null,
           person: person && {
             userId: person.userId,
@@ -316,6 +330,7 @@ export const resolveReport = mutation({
     const report = await ctx.db.get("reports", reportId)
     if (report === null || report.status === "resolved") return null
     await ctx.db.patch("reports", reportId, { status: "resolved" })
+    await releaseVoice(ctx, report)
     await log(ctx, me.userId, report.reportedId, "Marked a report as done")
     return null
   },
@@ -414,6 +429,7 @@ export const closeAccount = mutation({
     const report = reportId ? await ctx.db.get("reports", reportId) : null
     if (report?.reportedId === userId) {
       await ctx.db.patch("reports", report._id, { status: "resolved" })
+      await releaseVoice(ctx, report)
     }
     return null
   },

@@ -3,6 +3,7 @@
 import { useMutation } from "convex/react"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
+import { VoiceNote } from "@/components/chats/VoiceNote"
 import { PersonPhoto } from "@/components/people/PersonPhoto"
 import { CloseAccountDialog } from "@/components/team/CloseAccountDialog"
 import { TeamEmpty, TeamLoading } from "@/components/team/TeamStates"
@@ -67,7 +68,8 @@ function ReportCard({ report }: { report: Report }) {
       </CardHeader>
       {(message || report.details || !!person?.photoUrls.length) && (
         <CardContent className="flex flex-col gap-3">
-          {message && (
+          {message?.voice && <VoiceNote voice={message.voice} />}
+          {message && !message.voice && (
             <blockquote className="border-l-2 border-border pl-3 wrap-anywhere whitespace-pre-wrap">
               {message.body}
             </blockquote>
