@@ -2,6 +2,7 @@ import type { Doc, Id } from "../_generated/dataModel"
 import type { MutationCtx } from "../_generated/server"
 import { fail, findProfile } from "./access"
 import { notify } from "./notify"
+import { leaveAllOutings } from "./outings"
 import { findPhoto } from "./photos"
 import { isExplicit, isSuggestive } from "../../lib/chat-rules"
 
@@ -23,6 +24,15 @@ export async function closeAccount(ctx: MutationCtx, userId: Id<"users">, reason
   if (profile === null) throw new Error("That person has no profile")
   await ctx.db.patch("profiles", profile._id, { closed: { at: Date.now(), reason } })
   await markWaitingPhotos(ctx, profile, "held")
+  await leaveAllOutings(ctx, userId)
+}
+
+/** For words that wait to be saved or checked, so nobody loses an account over them. */
+export function refuseSexualWords(texts: string[], what: string) {
+  // One at a time, so the end of one answer and the start of the next never read as one phrase.
+  if (texts.some((text) => isExplicit(text) || isSuggestive(text))) {
+    fail(`Your ${what} breaks our community guidelines. Change what you wrote and try again`)
+  }
 }
 
 /**

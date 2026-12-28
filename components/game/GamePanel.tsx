@@ -183,7 +183,7 @@ function NothingLeft({ cards, name, children, onClose }: NothingLeftProps) {
         </Button>
         {isFinished && (
           <Button asChild>
-            <Link href="/group?show=outings">See outings</Link>
+            <Link href="/group?show=outings">See hangouts</Link>
           </Button>
         )}
       </PopupFooter>

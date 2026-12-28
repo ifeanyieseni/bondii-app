@@ -2,9 +2,9 @@ import { v } from "convex/values"
 import { mutation, query } from "./_generated/server"
 import { fail, findProfile, requireMember, requireUserId } from "./model/access"
 import { limitTo } from "./model/limits"
+import { refuseSexualWords } from "./model/moderation"
 import { allPhotoIds, claimPhoto, deletePhoto } from "./model/photos"
 import { ACCOUNT_CLOSED } from "../lib/account"
-import { isExplicit, isSuggestive } from "../lib/chat-rules"
 import {
   MAX_PHOTOS,
   profileEditRules,
@@ -29,17 +29,14 @@ const editPageAnswers = {
 // Pages opened before the phone number was dropped still send one. It is not kept.
 const sentAnswers = { ...editableAnswers, phoneNumber: v.optional(v.string()) }
 
-function refuseExplicit(profile: {
+const refuseExplicit = (profile: {
   fullName: string
   about?: string
   occupation?: string
   region: string
-}) {
+}) => {
   const { fullName, about = "", occupation = "", region } = profile
-  // Apart, so the end of one answer and the start of the next never read as one phrase.
-  if ([fullName, about, occupation, region].some((text) => isExplicit(text) || isSuggestive(text))) {
-    fail("Your profile breaks our community guidelines. Change what you wrote and save again")
-  }
+  refuseSexualWords([fullName, about, occupation, region], "profile")
 }
 
 /** A one-off address for sending one photo. */

@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatMembers } from "@/lib/format-chat"
+import { formatGoing } from "@/lib/format-outing"
 import { clearNotices } from "@/lib/push"
 import { useMemberQuery } from "@/lib/use-member-query"
 
@@ -69,19 +70,29 @@ export function ChatRoom({ id }: { id: string }) {
     )
   }
 
+  const about = room.personId
+    ? `/people/${room.personId}`
+    : room.outingId
+      ? `/outings/${room.outingId}`
+      : `/communities/${room.roomId}`
+
   return (
     <main className="flex h-dvh flex-col text-foreground">
       <header className="flex items-center gap-3 px-6 pt-safe-4 pb-4">
         <BackButton fallbackHref="/chats" />
         <Link
-          href={room.personId ? `/people/${room.personId}` : `/communities/${room.roomId}`}
+          href={about}
           className="flex min-w-0 flex-1 items-center gap-3 rounded-xl transition-colors outline-none hover:text-brand-gold focus-visible:ring-2 focus-visible:ring-brand-gold"
         >
           <RoomAvatar room={room} />
           <span className="flex min-w-0 flex-col gap-0.5">
             <h1 className="truncate font-semibold tracking-tight">{room.name}</h1>
             <span className="truncate text-xs text-muted-foreground tabular-nums">
-              {room.memberCount === null ? "See profile" : formatMembers(room.memberCount)}
+              {room.memberCount === null
+                ? "See profile"
+                : room.outingId
+                  ? formatGoing(room.memberCount)
+                  : formatMembers(room.memberCount)}
             </span>
           </span>
         </Link>

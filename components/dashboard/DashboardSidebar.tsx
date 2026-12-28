@@ -38,7 +38,7 @@ export function DashboardSidebar() {
   }
 
   const queue = useQuery(api.team.waiting, user?.isTeam ? {} : "skip")
-  const waiting = queue ? queue.photos + queue.reports : 0
+  const waiting = queue ? queue.photos + queue.hangouts + queue.reports : 0
   const links: { icon: LucideIcon; label: string; href: string; count?: number }[] = [
     { icon: User, label: "My profile", href: user ? `/people/${user.userId}` : "/dashboard" },
     { icon: Pencil, label: "Edit profile", href: "/profile" },

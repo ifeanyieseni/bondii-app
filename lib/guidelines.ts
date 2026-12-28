@@ -1,4 +1,4 @@
-export const GUIDELINES_UPDATED = "25 December 2026"
+export const GUIDELINES_UPDATED = "28 December 2026"
 
 export const GUIDELINES = [
   {
@@ -38,7 +38,7 @@ export const GUIDELINES = [
     points: [
       "If someone says no or stops replying, leave it there.",
       "Ask before any physical contact when you meet, even a hug.",
-      "A match, a gift or a paid outing never means someone owes you anything.",
+      "A match, a gift or a hangout never means someone owes you anything.",
       "Don't use faith to pressure anyone. \"God told me you're the one\" is not a reason to keep pushing.",
     ],
   },
@@ -62,6 +62,7 @@ export const GUIDELINES = [
     points: [
       "Keep a community about its topic and its location, and make room for newcomers.",
       "For picnics, Valentine solo dates and other plans, say clearly where it is, what it costs, who is coming and when it ends.",
+      "We check every hangout before other members see it. Hosts can't charge people to join.",
       "Choose a public, legal and safe place. Overnight plans and private homes are not allowed.",
       "If it's for company and not for dating, respect that. Let people leave whenever they want.",
     ],

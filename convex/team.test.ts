@@ -58,7 +58,7 @@ describe("the team page", () => {
     expect(await run(internal.team.add, "ADA@example.com")).toBe("Added to the team")
     expect(await run(internal.team.add, "ada@example.com")).toContain("already")
     expect((await ada.query(api.users.me))?.isTeam).toBe(true)
-    expect(await ada.query(api.team.waiting)).toEqual({ photos: 0, reports: 0 })
+    expect(await ada.query(api.team.waiting)).toEqual({ photos: 0, hangouts: 0, reports: 0 })
     expect(await run(internal.team.remove, "ada@example.com")).toBe("Removed from the team")
     await expect(ada.query(api.team.waiting)).rejects.toThrow("Only the Bondii team")
   })
@@ -77,7 +77,7 @@ describe("the team page", () => {
     await expect(team.mutation(api.team.closeAccount, { userId: teamId, reason: "fake" })).rejects.toThrow("your own")
     await team.mutation(api.team.closeAccount, { userId: benId, reason: "fake", reportId: report._id })
     await expect(ben.query(api.profiles.mine)).rejects.toThrow("account is closed")
-    expect(await team.query(api.team.waiting)).toEqual({ photos: 0, reports: 0 })
+    expect(await team.query(api.team.waiting)).toEqual({ photos: 0, hangouts: 0, reports: 0 })
     expect(await team.query(api.team.closedAccounts)).toMatchObject([{ userId: benId }])
 
     await team.mutation(api.team.reopenAccount, { userId: benId })

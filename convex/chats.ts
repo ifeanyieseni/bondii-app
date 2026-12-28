@@ -14,6 +14,7 @@ import { MAX_MESSAGE_LENGTH } from "../lib/chat-rules"
 import { firstName } from "../lib/people"
 
 const MOST_CHATS = 200
+const roomKind = v.union(v.literal("community"), v.literal("hangout"), v.literal("direct"))
 
 async function myRooms(ctx: QueryCtx, viewerId: Id<"users">) {
   const memberships = await ctx.db
@@ -30,13 +31,13 @@ async function myRooms(ctx: QueryCtx, viewerId: Id<"users">) {
 const unreadIn = ({ room, membership }: { room: Doc<"rooms">; membership: Doc<"roomMembers"> }) =>
   Math.max(0, room.messageCount - membership.readCount)
 
-/** Your communities and one-to-one chats, latest first. */
+/** Your communities, hangouts and one-to-one chats, latest first. */
 export const list = query({
   args: {},
   returns: v.array(
     v.object({
       roomId: v.id("rooms"),
-      kind: v.union(v.literal("community"), v.literal("direct")),
+      kind: roomKind,
       name: v.string(),
       photoUrl: v.union(v.string(), v.null()),
       unread: v.number(),
@@ -48,7 +49,7 @@ export const list = query({
     const me = await requireMember(ctx)
     const chats = await Promise.all(
       (await myRooms(ctx, me.userId)).map(async (mine) => {
-        const { room, membership, other } = mine
+        const { room, membership, other, name } = mine
         const last = room.lastMessage
         // A blocked or closed person's words don't show up here either.
         const author = last ? await findVisible(ctx, me.userId, last.userId) : null
@@ -57,7 +58,7 @@ export const list = query({
         const chat = {
           roomId: room._id,
           kind: room.kind,
-          name: room.kind === "community" ? room.name : firstName(other!.fullName),
+          name,
           photoUrl: other && (await mainPhotoUrl(ctx, other)),
           unread: unreadIn(mine),
           preview: last && from ? (isPlain ? last.preview : `${from}: ${last.preview}`) : null,
@@ -88,10 +89,11 @@ export const get = query({
     v.null(),
     v.object({
       roomId: v.id("rooms"),
-      kind: v.union(v.literal("community"), v.literal("direct")),
+      kind: roomKind,
       name: v.string(),
       photoUrl: v.union(v.string(), v.null()),
       personId: v.union(v.id("users"), v.null()),
+      outingId: v.union(v.id("outings"), v.null()),
       memberCount: v.union(v.number(), v.null()),
       messageCount: v.number(),
       canSend: v.boolean(),
@@ -102,14 +104,15 @@ export const get = query({
     const id = ctx.db.normalizeId("rooms", args.id)
     const mine = id === null ? null : await findMyRoom(ctx, me.userId, id)
     if (mine === null) return null
-    const { room, other } = mine
+    const { room, other, outingId, name, memberCount } = mine
     return {
       roomId: room._id,
       kind: room.kind,
-      name: room.kind === "community" ? room.name : firstName(other!.fullName),
+      name,
       photoUrl: other && (await mainPhotoUrl(ctx, other)),
       personId: other?.userId ?? null,
-      memberCount: room.kind === "community" ? room.memberCount : null,
+      outingId,
+      memberCount,
       messageCount: room.messageCount,
       canSend: other === null || (await likeEachOther(ctx, me.userId, other.userId)),
     }

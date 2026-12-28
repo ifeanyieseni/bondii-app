@@ -1,11 +1,14 @@
 import { v } from "convex/values"
 import { components } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
-import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server"
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { fail, findProfile, requireTeam } from "./model/access"
 import * as moderation from "./model/moderation"
+import { notify } from "./model/notify"
+import { scheduleReminder } from "./model/outings"
 import { allPhotoIds, deletePhoto, findPhoto } from "./model/photos"
 import { ageOn } from "../lib/people"
+import { OUTING_REASONS } from "../lib/outing-rules"
 import { PHOTO_REASONS, reasonLabel } from "../lib/team"
 
 // The team page. Every function a browser can call starts with requireTeam.
@@ -21,21 +24,28 @@ async function log(
   await ctx.db.insert("teamLog", { teamUserId, aboutId, action })
 }
 
+const waitingOutings = (ctx: QueryCtx) =>
+  ctx.db
+    .query("outings")
+    .withIndex("by_status_and_start", (q) => q.eq("status", "pending"))
+    .take(MOST_SHOWN)
+
 /** How much is waiting, for the menu and the tabs. Stops counting at 50. */
 export const waiting = query({
   args: {},
-  returns: v.object({ photos: v.number(), reports: v.number() }),
+  returns: v.object({ photos: v.number(), hangouts: v.number(), reports: v.number() }),
   handler: async (ctx) => {
     await requireTeam(ctx)
     const photos = await ctx.db
       .query("photoOwners")
       .withIndex("by_status", (q) => q.eq("status", "pending"))
       .take(MOST_SHOWN)
+    const hangouts = await waitingOutings(ctx)
     const reports = await ctx.db
       .query("reports")
       .withIndex("by_status", (q) => q.eq("status", "open"))
       .take(MOST_SHOWN)
-    return { photos: photos.length, reports: reports.length }
+    return { photos: photos.length, hangouts: hangouts.length, reports: reports.length }
   },
 })
 
@@ -121,6 +131,96 @@ export const rejectPhoto = mutation({
     })
     await deletePhoto(ctx, storageId)
     await log(ctx, me.userId, profile.userId, `Turned down a photo: ${label}`)
+    return null
+  },
+})
+
+/** Hangouts nobody has checked, the ones that start soonest first. */
+export const hangouts = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      _id: v.id("outings"),
+      title: v.string(),
+      description: v.string(),
+      category: v.string(),
+      startsAt: v.number(),
+      endsAt: v.number(),
+      area: v.string(),
+      region: v.string(),
+      meetingPoint: v.string(),
+      spotsTotal: v.number(),
+      host: v.object({ userId: v.id("users"), name: v.string(), age: v.number() }),
+    })
+  ),
+  handler: async (ctx) => {
+    await requireTeam(ctx)
+    const list = await Promise.all(
+      (await waitingOutings(ctx)).map(async (outing) => {
+        const host = outing.hostId ? await findProfile(ctx, outing.hostId) : null
+        return (
+          host && {
+            _id: outing._id,
+            title: outing.title,
+            description: outing.description,
+            category: outing.category,
+            startsAt: outing.startsAt,
+            endsAt: outing.endsAt,
+            area: outing.area,
+            region: outing.region,
+            meetingPoint: outing.meetingPoint,
+            spotsTotal: outing.spotsTotal,
+            host: {
+              userId: host.userId,
+              name: host.fullName,
+              age: ageOn(host.birthDate, Date.now()),
+            },
+          }
+        )
+      })
+    )
+    return list.filter((outing) => outing !== null)
+  },
+})
+
+/** A hangout still in the queue. Null when someone got there first. */
+async function findWaitingOuting(ctx: MutationCtx, id: Id<"outings">) {
+  const outing = await ctx.db.get("outings", id)
+  return outing?.status === "pending" && outing.hostId ? { outing, hostId: outing.hostId } : null
+}
+
+export const approveHangout = mutation({
+  args: { id: v.id("outings") },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const me = await requireTeam(ctx)
+    const found = await findWaitingOuting(ctx, id)
+    if (found === null) return null
+    const { outing, hostId } = found
+    if (outing.startsAt <= Date.now()) fail("The start time has passed")
+    await ctx.db.patch("outings", id, { status: "upcoming" })
+    await notify(ctx, { kind: "outingNews", outingId: id, news: "approved" })
+    await scheduleReminder(ctx, outing)
+    await log(ctx, me.userId, hostId, `Approved a hangout: ${outing.title}`)
+    return null
+  },
+})
+
+/** Sends it back with the reason, so the host can change it. */
+export const declineHangout = mutation({
+  args: {
+    id: v.id("outings"),
+    reason: v.union(...OUTING_REASONS.map(({ id }) => v.literal(id))),
+  },
+  returns: v.null(),
+  handler: async (ctx, { id, reason }) => {
+    const me = await requireTeam(ctx)
+    const found = await findWaitingOuting(ctx, id)
+    if (found === null) return null
+    const { label, message } = OUTING_REASONS.find((item) => item.id === reason)!
+    await ctx.db.patch("outings", id, { status: "declined", note: message })
+    await notify(ctx, { kind: "outingNews", outingId: id, news: "declined" })
+    await log(ctx, me.userId, found.hostId, `Turned down a hangout: ${label}`)
     return null
   },
 })

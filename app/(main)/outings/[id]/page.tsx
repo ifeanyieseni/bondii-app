@@ -1,7 +1,7 @@
 import { OutingDetails } from "@/components/outings/OutingDetails"
 import { BackButton } from "@/components/navigation/BackButton"
 
-export const metadata = { title: "Outing | Bondii" }
+export const metadata = { title: "Hangout | Bondii" }
 
 export default async function OutingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

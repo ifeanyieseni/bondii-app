@@ -9,7 +9,7 @@ import { useUrlChoice } from "@/lib/use-url-choice"
 
 const TABS = ["communities", "outings"] as const
 
-/** Everywhere people meet as a group: the chats they join, and the days out. */
+/** Everywhere people meet as a group: the chats they join, and the hangouts. */
 export function GroupScreen() {
   const [tab, setTab] = useUrlChoice("show", TABS)
   return (
@@ -19,7 +19,7 @@ export function GroupScreen() {
         tabs={
           <TabsList>
             <HeaderTab value="communities">Communities</HeaderTab>
-            <HeaderTab value="outings">Outings</HeaderTab>
+            <HeaderTab value="outings">Hangouts</HeaderTab>
           </TabsList>
         }
       />

@@ -1,5 +1,6 @@
 import type { Doc, Id } from "../_generated/dataModel"
 import type { MutationCtx, QueryCtx } from "../_generated/server"
+import { firstName } from "../../lib/people"
 import { findVisible } from "./people"
 
 type Ctx = QueryCtx | MutationCtx
@@ -21,15 +22,30 @@ export async function findMembership(ctx: Ctx, roomId: Id<"rooms">, userId: Id<"
     .unique()
 }
 
+/** The hangout a group chat is for. */
+export async function findOutingOf(ctx: Ctx, roomId: Id<"rooms">) {
+  return await ctx.db
+    .query("outings")
+    .withIndex("by_room", (q) => q.eq("roomId", roomId))
+    .unique()
+}
+
 /**
  * A room this person belongs to, or null. Everything about a chat goes through
- * here first. A chat with someone blocked or closed counts as gone.
+ * here first. A chat with someone blocked or closed counts as gone, and one for a
+ * hangout opens when the team approves it.
  */
 export async function findMyRoom(ctx: Ctx, viewerId: Id<"users">, roomId: Id<"rooms">) {
   const membership = await findMembership(ctx, roomId, viewerId)
   const room = membership === null ? null : await ctx.db.get("rooms", roomId)
   if (membership === null || room === null) return null
-  if (room.kind === "community") return { room, membership, other: null }
+  const mine = { room, membership, other: null, outingId: null }
+  if (room.kind === "community") return { ...mine, name: room.name, memberCount: room.memberCount }
+  if (room.kind === "hangout") {
+    const outing = await findOutingOf(ctx, roomId)
+    if (outing === null || outing.status === "pending" || outing.status === "declined") return null
+    return { ...mine, outingId: outing._id, name: outing.title, memberCount: outing.spotsTaken }
+  }
 
   const pair = await ctx.db
     .query("roomMembers")
@@ -37,7 +53,8 @@ export async function findMyRoom(ctx: Ctx, viewerId: Id<"users">, roomId: Id<"ro
     .take(2)
   const otherId = pair.find((member) => member.userId !== viewerId)?.userId
   const other = otherId ? await findVisible(ctx, viewerId, otherId) : null
-  return other === null ? null : { room, membership, other }
+  if (other === null) return null
+  return { ...mine, other, name: firstName(other.fullName), memberCount: null }
 }
 
 /** The one chat between two people, made the first time they like each other. */

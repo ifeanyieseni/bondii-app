@@ -9,6 +9,15 @@ import { formatPrice, formatSpots } from "@/lib/format-outing"
 
 export type Outing = FunctionReturnType<typeof api.outings.list>["page"][number]
 
+/** Where you stand with a hangout, or null when you have nothing to do with it. */
+export function standingIn({ status, isHost, isGoing }: Outing) {
+  if (status === "pending") return "Waiting for approval"
+  if (status === "declined") return "Needs a change"
+  if (status === "cancelled") return "Cancelled"
+  if (status === "past") return "Happening now"
+  return isHost ? "You're hosting" : isGoing ? "You're going" : null
+}
+
 export function OutingCard({ outing }: { outing: Outing }) {
   return (
     <Link href={`/outings/${outing._id}`} className="block rounded-2xl outline-none transition-transform focus-visible:ring-2 focus-visible:ring-brand-gold active:scale-[0.98] motion-reduce:transition-none">
@@ -30,13 +39,17 @@ export function OutingCard({ outing }: { outing: Outing }) {
           </CardAction>
         </CardHeader>
         <CardContent>
-          <OutingFacts outing={outing} />
+          <OutingFacts outing={outing} host={outing.isHost ? undefined : outing.host.name} />
         </CardContent>
         <CardFooter className="justify-between gap-4">
-          <span className="font-semibold tabular-nums">{formatPrice(outing.priceKobo)}</span>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {formatSpots(outing.spotsLeft)}
+          <span className="font-semibold tabular-nums">
+            {standingIn(outing) ?? formatPrice(outing.priceKobo)}
           </span>
+          {outing.status === "upcoming" && (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {formatSpots(outing.spotsLeft)}
+            </span>
+          )}
         </CardFooter>
       </Card>
     </Link>

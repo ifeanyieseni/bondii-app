@@ -5,18 +5,8 @@ import Link from "next/link"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { JoinButton } from "@/components/communities/JoinButton"
-import { PersonAvatar } from "@/components/people/PersonPhoto"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { PersonRow } from "@/components/people/PersonRow"
+import { ConfirmButton } from "@/components/popup/ConfirmButton"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -83,25 +73,14 @@ export function CommunityDetails({ id }: { id: string }) {
       {community.isMember && (
         <>
           <MemberList roomId={community._id} />
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button type="button" variant="outline">Leave community</Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Leave {community.name}?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  You will stop getting its messages. You can join again at any time.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Stay</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={() => run(() => leave({ roomId: community._id }))}>
-                  Leave
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <ConfirmButton
+            label="Leave community"
+            title={`Leave ${community.name}?`}
+            description="You will stop getting its messages. You can join again at any time."
+            confirm="Leave"
+            stay="Stay"
+            onConfirm={() => run(() => leave({ roomId: community._id }))}
+          />
           {error && <FieldError>{error}</FieldError>}
         </>
       )}
@@ -129,16 +108,7 @@ function MemberList({ roomId }: { roomId: Id<"rooms"> }) {
         <ul className="flex flex-col gap-1">
           {results.map((person) => (
             <li key={person.userId}>
-              <Link
-                href={`/people/${person.userId}`}
-                className="-mx-2 flex items-center gap-3 rounded-xl p-2 transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-brand-gold"
-              >
-                <PersonAvatar url={person.photoUrl} />
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="truncate text-sm font-medium">{person.name}, {person.age}</span>
-                  <span className="truncate text-xs text-muted-foreground">{person.area}</span>
-                </span>
-              </Link>
+              <PersonRow person={person} />
             </li>
           ))}
         </ul>

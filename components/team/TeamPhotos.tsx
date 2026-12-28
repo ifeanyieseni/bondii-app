@@ -6,14 +6,9 @@ import { api } from "@/convex/_generated/api"
 import { PersonPhoto } from "@/components/people/PersonPhoto"
 import { CloseAccountDialog } from "@/components/team/CloseAccountDialog"
 import { TeamEmpty, TeamLoading } from "@/components/team/TeamStates"
+import { TurnDownButton } from "@/components/team/TurnDownButton"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { FieldError } from "@/components/ui/field"
 import { formatWhen } from "@/lib/format-chat"
 import { PHOTO_REASONS } from "@/lib/team"
@@ -64,18 +59,11 @@ function PhotoCard({ photo }: { photo: WaitingPhoto }) {
           <Button type="button" disabled={isBusy} onClick={() => run(() => approve({ storageId }))}>
             Approve
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline" disabled={isBusy}>Turn down</Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              {PHOTO_REASONS.map(({ id, label }) => (
-                <DropdownMenuItem key={id} onSelect={() => run(() => reject({ storageId, reason: id }))}>
-                  {label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <TurnDownButton
+            reasons={PHOTO_REASONS}
+            isBusy={isBusy}
+            onChoose={(reason) => run(() => reject({ storageId, reason }))}
+          />
           <CloseAccountDialog userId={userId} name={name} />
         </div>
       </CardFooter>

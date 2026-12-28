@@ -76,6 +76,12 @@ const someOf = (choices: string[], message: string) =>
 // A phone number, link or username. Everyone can read a profile, scammers included.
 const CONTACT_DETAILS = /(\+?\d[\s().-]*){10,}|https?:|www\.|\bwa\.me\b|\w\.(com|net|org|ng|co)\b|@\w{2,}/i
 
+/** For words other members read. */
+export const withoutContactDetails = (rule: z.ZodString) =>
+  rule.refine((text) => !CONTACT_DETAILS.test(text), {
+    message: "Leave out phone numbers, links and usernames, because every member can read this",
+  })
+
 const editableAnswers = z.object({
   fullName: fullNameRule,
   gender: genderRule,
@@ -108,13 +114,9 @@ export type ProfileValues = z.output<typeof profileRules>
 /** What can change after sign-up. The birthday can't, so nobody can change their age. */
 export const profileEditRules = editableAnswers
   .extend({
-    about: z
-      .string()
-      .trim()
-      .max(MAX_ABOUT, `Use ${MAX_ABOUT} characters or fewer`)
-      .refine((text) => !CONTACT_DETAILS.test(text), {
-        message: "Leave out phone numbers, links and usernames, because every member can read this",
-      })
+    about: withoutContactDetails(
+      z.string().trim().max(MAX_ABOUT, `Use ${MAX_ABOUT} characters or fewer`)
+    )
       .optional()
       .transform((text) => text || undefined),
     availability: someOf(AVAILABILITY, "Select from the times shown").default([]),

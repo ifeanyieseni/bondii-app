@@ -12,6 +12,24 @@ export const notifyAbout = v.union(
   }),
   v.object({ kind: v.literal("photo") }), // For the team
   v.object({ kind: v.literal("report") }), // For the team
+  v.object({ kind: v.literal("outing") }), // For the team
+  v.object({
+    kind: v.literal("outingNews"),
+    outingId: v.id("outings"),
+    // The first two are for the host, the rest for everyone going.
+    news: v.union(
+      v.literal("approved"),
+      v.literal("declined"),
+      v.literal("cancelled"),
+      v.literal("soon")
+    ),
+    exceptId: v.optional(v.id("users")), // Whoever did it
+  }),
+  v.object({
+    kind: v.literal("outingJoined"), // For the host
+    outingId: v.id("outings"),
+    userId: v.id("users"),
+  }),
   v.object({ kind: v.literal("test"), deviceId: v.id("pushDevices") })
 )
 
@@ -21,9 +39,12 @@ export const canNotify = () => !!env.VAPID_PUBLIC_KEY && !!env.VAPID_PRIVATE_KEY
 /** Long enough for a chat that is open on screen to mark the message as read. */
 const READ_DELAY = 3000
 
-export async function notify(ctx: MutationCtx, about: Infer<typeof notifyAbout>) {
+export async function notify(
+  ctx: MutationCtx,
+  about: Infer<typeof notifyAbout>,
+  delay = about.kind === "message" ? READ_DELAY : 0
+) {
   if (!canNotify()) return
-  const delay = about.kind === "message" ? READ_DELAY : 0
   await ctx.scheduler.runAfter(delay, internal.push.deliver, { about })
 }
 

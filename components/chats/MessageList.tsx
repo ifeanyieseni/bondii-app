@@ -60,7 +60,7 @@ export function MessageList({ roomId, other, onAnswer }: MessageListProps) {
           <EmptyTitle>Say hello</EmptyTitle>
           <EmptyDescription>
             {isCommunity
-              ? "Be the first to write here. Introduce yourself and say where you live."
+              ? "Be the first to write here. Introduce yourself and say what you're looking forward to."
               : "Ask about something on their profile. Never send money to someone you haven't met."}
           </EmptyDescription>
         </EmptyHeader>

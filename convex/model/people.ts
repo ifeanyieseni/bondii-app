@@ -28,7 +28,7 @@ export async function toCard(ctx: Ctx, profile: Doc<"profiles">): Promise<Infer<
   }
 }
 
-async function hasBlocked(ctx: Ctx, blockerId: Id<"users">, blockedId: Id<"users">) {
+export async function hasBlocked(ctx: Ctx, blockerId: Id<"users">, blockedId: Id<"users">) {
   const block = await ctx.db
     .query("blocks")
     .withIndex("by_blocker_and_blocked", (q) =>

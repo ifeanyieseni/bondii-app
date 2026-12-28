@@ -13,6 +13,11 @@ export function formatTimes(startsAt: number, endsAt: number) {
   return `${time.format(startsAt)} to ${time.format(endsAt)}`
 }
 
+export const formatPlace = ({ area, region }: { area: string; region: string }) =>
+  `${area}, ${region}`
+
+export const formatGoing = (count: number) => `${count} going`
+
 export function formatPrice(priceKobo: number) {
   if (priceKobo === 0) return "Free"
   return new Intl.NumberFormat("en-NG", {

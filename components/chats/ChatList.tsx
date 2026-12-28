@@ -1,6 +1,7 @@
 "use client"
 
 import { Search } from "lucide-react"
+import type { FunctionReturnType } from "convex/server"
 import Link from "next/link"
 import { useState } from "react"
 import { api } from "@/convex/_generated/api"
@@ -25,9 +26,19 @@ import { cn } from "@/lib/utils"
 const FILTERS = [
   { id: "all", label: "All" },
   { id: "unread", label: "Unread" },
-  { id: "community", label: "Communities" },
+  { id: "group", label: "Groups" },
   { id: "direct", label: "People" },
 ] as const
+
+type Chat = FunctionReturnType<typeof api.chats.list>[number]
+
+/** Which chats each filter keeps. */
+const FITS: Record<(typeof FILTERS)[number]["id"], (chat: Chat) => boolean> = {
+  all: () => true,
+  unread: (chat) => chat.unread > 0,
+  group: (chat) => chat.kind !== "direct",
+  direct: (chat) => chat.kind === "direct",
+}
 
 export function ChatList() {
   const chats = useMemberQuery(api.chats.list, {})
@@ -69,11 +80,7 @@ export function ChatList() {
   }
 
   const words = search.trim().toLowerCase()
-  const shown = chats.filter(
-    (chat) =>
-      chat.name.toLowerCase().includes(words) &&
-      (filter === "all" || (filter === "unread" ? chat.unread > 0 : chat.kind === filter))
-  )
+  const shown = chats.filter((chat) => chat.name.toLowerCase().includes(words) && FITS[filter](chat))
   const handleClear = () => {
     setSearch("")
     setFilter("all")

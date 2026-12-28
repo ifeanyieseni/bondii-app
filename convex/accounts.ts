@@ -4,7 +4,9 @@ import type { Doc, Id } from "./_generated/dataModel"
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { requireMember } from "./model/access"
 import { answersIn } from "./model/game"
+import { dropOut } from "./model/outings"
 import { allPhotoIds, deletePhoto } from "./model/photos"
+import { findOutingOf } from "./model/rooms"
 import { DELETE_WORD } from "../lib/account"
 
 const BATCH = 100
@@ -122,7 +124,10 @@ export const eraseRest = internalMutation({
   },
 })
 
-/** A community carries on without them. A one-to-one chat goes, both sides of it. */
+/**
+ * A community carries on without them, and so does a hangout they didn't host. A
+ * one-to-one chat goes, both sides of it.
+ */
 async function leaveRoom(ctx: MutationCtx, membership: Doc<"roomMembers">) {
   const { roomId } = membership
   const room = await ctx.db.get("rooms", roomId)
@@ -142,6 +147,8 @@ async function leaveRoom(ctx: MutationCtx, membership: Doc<"roomMembers">) {
     await ctx.db.delete("rooms", roomId)
     return
   }
+  const outing = room?.kind === "hangout" ? await findOutingOf(ctx, roomId) : null
+  if (outing !== null) return await dropOut(ctx, outing, membership)
   await ctx.db.delete("roomMembers", membership._id)
-  if (room !== null) await ctx.db.patch("rooms", roomId, { memberCount: room.memberCount - 1 })
+  if (room?.kind === "community") await ctx.db.patch("rooms", roomId, { memberCount: room.memberCount - 1 })
 }

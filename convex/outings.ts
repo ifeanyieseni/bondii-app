@@ -1,64 +1,275 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server"
 import { v } from "convex/values"
-import { internal } from "./_generated/api"
 import type { Doc } from "./_generated/dataModel"
-import { internalMutation, query, type MutationCtx } from "./_generated/server"
-import { requireMember } from "./model/access"
+import { internalMutation, mutation, query } from "./_generated/server"
+import { fail, isTeam, requireMember } from "./model/access"
+import { limitTo } from "./model/limits"
+import { refuseSexualWords } from "./model/moderation"
+import { notify } from "./model/notify"
+import {
+  cancelOuting,
+  eraseOuting,
+  findMyOuting,
+  goingTo,
+  isOpenTo,
+  leaveOuting,
+  outingsBy,
+  outingsOf,
+  outingView,
+  scheduleClose,
+  toView,
+} from "./model/outings"
+import { findVisible, hasBlocked, personCard, toCard } from "./model/people"
+import { findMembership } from "./model/rooms"
+import { ACTIVITIES, lagosTime, LATE_NOTE, MAX_ACTIVE, outingRules, STATES } from "../lib/outing-rules"
 
-const outingView = v.object({
-  _id: v.id("outings"),
-  title: v.string(),
-  description: v.string(),
-  category: v.string(),
-  startsAt: v.number(),
-  endsAt: v.number(),
-  area: v.string(),
-  priceKobo: v.number(),
-  spotsTotal: v.number(),
-  spotsLeft: v.number(),
-  imageUrl: v.union(v.string(), v.null()),
-})
+const HOUR = 60 * 60 * 1000
+const MOST_PEOPLE = 100
 
-/** What any member may see. The exact meeting point is left out on purpose. */
-function toView(outing: Doc<"outings">) {
-  return {
-    _id: outing._id,
-    title: outing.title,
-    description: outing.description,
-    category: outing.category,
-    startsAt: outing.startsAt,
-    endsAt: outing.endsAt,
-    area: outing.area,
-    priceKobo: outing.priceKobo,
-    spotsTotal: outing.spotsTotal,
-    spotsLeft: Math.max(0, outing.spotsTotal - outing.spotsTaken),
-    imageUrl: outing.imageUrl ?? null,
-  }
-}
-
-/** Outings that have not started, soonest first. */
+/** Hangouts that have not started, soonest first. In your state only, if you ask. */
 export const list = query({
-  args: { paginationOpts: paginationOptsValidator },
+  args: { paginationOpts: paginationOptsValidator, nearMe: v.optional(v.boolean()) },
   returns: paginationResultValidator(outingView),
-  handler: async (ctx, args) => {
-    await requireMember(ctx)
-    const result = await ctx.db
-      .query("outings")
-      .withIndex("by_status_and_start", (q) => q.eq("status", "upcoming"))
-      .paginate(args.paginationOpts)
-    return { ...result, page: result.page.map(toView) }
+  handler: async (ctx, { paginationOpts, nearMe }) => {
+    const me = await requireMember(ctx)
+    const outings = nearMe
+      ? ctx.db
+          .query("outings")
+          .withIndex("by_status_and_region_and_start", (q) =>
+            q.eq("status", "upcoming").eq("region", me.region)
+          )
+      : ctx.db.query("outings").withIndex("by_status_and_start", (q) => q.eq("status", "upcoming"))
+    const result = await outings.paginate(paginationOpts)
+    const page = []
+    for (const outing of result.page) {
+      if (!(await isOpenTo(ctx, me.userId, outing))) continue
+      const isGoing = (await findMembership(ctx, outing.roomId, me.userId)) !== null
+      page.push(await toView(ctx, outing, me.userId, isGoing))
+    }
+    return { ...result, page }
   },
 })
 
-/** One upcoming outing, or null when it is over or the link is wrong. */
+/** Still worth a place under "Your hangouts". */
+function isCurrent({ status, startsAt, endsAt }: Doc<"outings">) {
+  if (status === "past") return endsAt > Date.now()
+  if (status === "cancelled") return startsAt > Date.now()
+  return true
+}
+
+/** The hangouts you host or joined, soonest first. */
+export const mine = query({
+  args: {},
+  returns: v.array(outingView),
+  handler: async (ctx) => {
+    const me = await requireMember(ctx)
+    const outings = (await outingsOf(ctx, me.userId)).map(({ outing }) => outing).filter(isCurrent)
+    outings.sort((a, b) => a.startsAt - b.startsAt)
+    return await Promise.all(outings.map((outing) => toView(ctx, outing, me.userId, true)))
+  },
+})
+
+/** One hangout, or null when it isn't open to you or the link is wrong. */
 export const get = query({
   args: { id: v.string() },
-  returns: v.union(v.null(), outingView),
+  returns: v.union(
+    v.null(),
+    v.object({
+      ...outingView.fields,
+      meetingPoint: v.union(v.string(), v.null()), // Null until you join
+      chatId: v.union(v.id("rooms"), v.null()), // Null until you join, and before it is approved
+      note: v.union(v.string(), v.null()), // Why the team turned it down
+      canCancel: v.boolean(),
+      hasSomeoneYouBlocked: v.boolean(),
+    })
+  ),
   handler: async (ctx, args) => {
-    await requireMember(ctx)
+    const me = await requireMember(ctx)
     const id = ctx.db.normalizeId("outings", args.id)
-    const outing = id === null ? null : await ctx.db.get("outings", id)
-    return outing?.status === "upcoming" ? toView(outing) : null
+    const mine = id === null ? null : await findMyOuting(ctx, me.userId, id)
+    if (mine === null) return null
+    const { outing, membership } = mine
+    const isGoing = membership !== null
+    const isApproved = outing.status !== "pending" && outing.status !== "declined"
+    const people = outing.status === "upcoming" ? await goingTo(ctx, outing, MOST_PEOPLE) : []
+    const blocked = await Promise.all(
+      people.map(({ userId }) => hasBlocked(ctx, me.userId, userId))
+    )
+    return {
+      ...(await toView(ctx, outing, me.userId, isGoing)),
+      meetingPoint: isGoing ? outing.meetingPoint : null,
+      chatId: isGoing && isApproved ? outing.roomId : null,
+      note: outing.note ?? null,
+      canCancel:
+        outing.hostId === me.userId
+          ? outing.status !== "past" && outing.status !== "cancelled"
+          : outing.status === "upcoming" && (await isTeam(ctx, me)),
+      hasSomeoneYouBlocked: blocked.includes(true),
+    }
+  },
+})
+
+/** Who is going. Empty for anyone who isn't going themselves. */
+export const people = query({
+  args: { id: v.id("outings") },
+  returns: v.array(personCard),
+  handler: async (ctx, { id }) => {
+    const me = await requireMember(ctx)
+    const mine = await findMyOuting(ctx, me.userId, id)
+    // Not an error, because the page may still be open when someone leaves or is blocked.
+    if (mine === null || mine.membership === null) return []
+    const profiles = await Promise.all(
+      (await goingTo(ctx, mine.outing, MOST_PEOPLE)).map(({ userId }) =>
+        findVisible(ctx, me.userId, userId)
+      )
+    )
+    return await Promise.all(
+      profiles.filter((profile) => profile !== null).map((profile) => toCard(ctx, profile))
+    )
+  },
+})
+
+/** Others should know who they are meeting. */
+function requirePhoto(me: Doc<"profiles">) {
+  if (me.photoIds.length === 0) {
+    fail("You need an approved photo first, so people can see who is coming. We check new photos soon")
+  }
+}
+
+/**
+ * Sends a hangout to the team, who check it before anyone else can see it. With an
+ * id, it changes one they turned down. Nothing can be changed while it waits or
+ * after it is approved, so what people join is what the team saw.
+ */
+export const propose = mutation({
+  args: {
+    id: v.optional(v.id("outings")),
+    category: v.string(),
+    title: v.string(),
+    description: v.string(),
+    date: v.string(), // YYYY-MM-DD and HH:MM, in Lagos time
+    time: v.string(),
+    hours: v.number(),
+    region: v.string(),
+    area: v.string(),
+    meetingPoint: v.string(),
+    groupSize: v.number(),
+  },
+  returns: v.id("outings"),
+  handler: async (ctx, { id, ...answers }) => {
+    const me = await requireMember(ctx)
+    requirePhoto(me)
+    const checked = outingRules.safeParse(answers)
+    if (!checked.success) fail(checked.error.issues[0].message)
+    const { date, time, hours, groupSize, ...words } = checked.data
+    const { title, description, area, meetingPoint } = words
+    refuseSexualWords([title, description, area, meetingPoint], "hangout")
+    await limitTo(ctx, "proposeOuting", me.userId)
+
+    const waiting = await outingsBy(ctx, me.userId, "pending")
+    const comingUp = await outingsBy(ctx, me.userId, "upcoming")
+    if (waiting.length + comingUp.length >= MAX_ACTIVE) {
+      fail(`You can have ${MAX_ACTIVE} hangouts at a time. Wait for one to finish, or cancel one`)
+    }
+
+    const startsAt = lagosTime(date, time)
+    const outing = {
+      ...words,
+      startsAt,
+      endsAt: startsAt + hours * HOUR,
+      spotsTotal: groupSize,
+      imageUrl: ACTIVITIES.find(({ name }) => name === words.category)!.picture,
+      status: "pending" as const,
+      note: undefined,
+    }
+    let outingId = id
+    if (outingId === undefined) {
+      const roomId = await ctx.db.insert("rooms", { kind: "hangout", messageCount: 0 })
+      await ctx.db.insert("roomMembers", { roomId, userId: me.userId, readCount: 0 })
+      const rest = { hostId: me.userId, roomId, priceKobo: 0, spotsTaken: 1 } // The host
+      outingId = await ctx.db.insert("outings", { ...outing, ...rest })
+    } else {
+      const saved = await ctx.db.get("outings", outingId)
+      if (saved?.hostId !== me.userId || saved.status !== "declined") {
+        fail("This hangout can't be changed any more")
+      }
+      await ctx.db.patch("outings", outingId, outing)
+    }
+    await scheduleClose(ctx, outingId, startsAt)
+    // The team hears about the first one waiting, not about every one after it.
+    const queue = await ctx.db
+      .query("outings")
+      .withIndex("by_status_and_start", (q) => q.eq("status", "pending"))
+      .take(2)
+    if (queue.length === 1) await notify(ctx, { kind: "outing" })
+    return outingId
+  },
+})
+
+export const join = mutation({
+  args: { id: v.id("outings") },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const me = await requireMember(ctx)
+    const mine = await findMyOuting(ctx, me.userId, id)
+    if (mine === null) fail("This hangout isn't available")
+    const { outing, membership } = mine
+    if (membership !== null) return null
+    if (outing.startsAt <= Date.now()) fail("This hangout has started")
+    if (outing.priceKobo > 0) fail("Booking for this one isn't open yet")
+    requirePhoto(me)
+    if (outing.spotsTaken >= outing.spotsTotal) fail("This hangout is full")
+    await limitTo(ctx, "joinOuting", me.userId)
+    const room = await ctx.db.get("rooms", outing.roomId)
+    await ctx.db.insert("roomMembers", {
+      roomId: outing.roomId,
+      userId: me.userId,
+      readCount: room?.messageCount ?? 0,
+    })
+    await ctx.db.patch("outings", id, { spotsTaken: outing.spotsTaken + 1 })
+    await notify(ctx, { kind: "outingJoined", outingId: id, userId: me.userId })
+    return null
+  },
+})
+
+export const leave = mutation({
+  args: { id: v.id("outings") },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const me = await requireMember(ctx)
+    const mine = await findMyOuting(ctx, me.userId, id)
+    if (mine === null || mine.membership === null) return null
+    if (mine.outing.hostId === me.userId) fail("You're the host, so cancel it instead")
+    await leaveOuting(ctx, mine.outing, mine.membership)
+    return null
+  },
+})
+
+/** For the host, and for the team when something is wrong with a hangout. */
+export const cancel = mutation({
+  args: { id: v.id("outings") },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const me = await requireMember(ctx)
+    const mine = await findMyOuting(ctx, me.userId, id)
+    if (mine === null) fail("This hangout isn't available")
+    const { outing, membership } = mine
+    const isHost = outing.hostId === me.userId
+    if (!isHost && !(await isTeam(ctx, me))) fail("Only the host can cancel this hangout")
+    if (isHost && membership && (outing.status === "pending" || outing.status === "declined")) {
+      await eraseOuting(ctx, outing, membership)
+      return null
+    }
+    if (outing.status !== "upcoming") fail("This hangout can't be cancelled any more")
+    await cancelOuting(ctx, outing, me.userId)
+    if (!isHost && outing.hostId) {
+      await ctx.db.insert("teamLog", {
+        teamUserId: me.userId,
+        aboutId: outing.hostId,
+        action: `Cancelled a hangout: ${outing.title}`,
+      })
+    }
+    return null
   },
 })
 
@@ -69,6 +280,7 @@ const newOuting = {
   startsAt: v.string(), // With a time zone, such as 2027-02-14T16:00:00+01:00
   endsAt: v.string(),
   area: v.string(),
+  region: v.string(),
   meetingPoint: v.string(),
   priceKobo: v.number(),
   spotsTotal: v.number(),
@@ -76,7 +288,7 @@ const newOuting = {
 }
 
 /**
- * Adds an outing. Internal, so only the Bondii team can run it, from the Convex
+ * Adds a hangout from Bondii itself. Internal, so only the Bondii team can run it, from the Convex
  * dashboard or the command line. Members can't reach it.
  */
 export const create = internalMutation({
@@ -93,6 +305,7 @@ export const create = internalMutation({
     for (const [name, value] of Object.entries(text)) {
       if (!value) throw new Error(`${name} is empty`)
     }
+    if (!STATES.includes(args.region)) throw new Error("region must be a Nigerian state")
     const startsAt = parseTime(args.startsAt)
     const endsAt = parseTime(args.endsAt)
     if (startsAt <= Date.now()) throw new Error("startsAt must be in the future")
@@ -110,6 +323,8 @@ export const create = internalMutation({
 
     const id = await ctx.db.insert("outings", {
       ...text,
+      roomId: await ctx.db.insert("rooms", { kind: "hangout", messageCount: 0 }),
+      region: args.region,
       startsAt,
       endsAt,
       priceKobo: args.priceKobo,
@@ -130,20 +345,17 @@ function parseTime(value: string) {
   return Date.parse(value)
 }
 
-async function scheduleClose(ctx: MutationCtx, id: Doc<"outings">["_id"], startsAt: number) {
-  await ctx.scheduler.runAt(startsAt, internal.outings.close, { id })
-}
-
-/** Takes an outing off the list once it starts. Safe to run more than once. */
+/** Takes a hangout off the list once it starts. Safe to run more than once. */
 export const close = internalMutation({
   args: { id: v.id("outings") },
   returns: v.null(),
   handler: async (ctx, { id }) => {
     const outing = await ctx.db.get("outings", id)
-    if (outing === null || outing.status === "past") return null
+    if (outing?.status !== "upcoming" && outing?.status !== "pending") return null
     // Someone may have moved it to a later time since this was scheduled.
     if (outing.startsAt > Date.now()) await scheduleClose(ctx, id, outing.startsAt)
-    else await ctx.db.patch("outings", id, { status: "past" })
+    else if (outing.status === "upcoming") await ctx.db.patch("outings", id, { status: "past" })
+    else await ctx.db.patch("outings", id, { status: "declined", note: LATE_NOTE })
     return null
   },
 })

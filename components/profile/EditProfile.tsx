@@ -5,21 +5,15 @@ import { useMutation } from "convex/react"
 import type { FunctionReturnType } from "convex/server"
 import { format, parseISO } from "date-fns"
 import { useState } from "react"
-import { Controller, useForm, useWatch, type Control, type FieldPath } from "react-hook-form"
+import { Controller, useForm, useWatch } from "react-hook-form"
 import { api } from "@/convex/_generated/api"
+import { SelectField } from "@/components/form/SelectField"
 import { DeleteAccount } from "@/components/profile/DeleteAccount"
 import { ChipPicker } from "@/components/profile/ChipPicker"
 import { PhotoManager } from "@/components/profile/PhotoManager"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
@@ -46,7 +40,6 @@ const CHIP_FIELDS = [
   { name: "hangoutIdeas", label: "Hangout ideas", options: HANGOUT_IDEAS },
   { name: "vibe", label: "Safety and vibe", options: VIBES },
 ] as const
-type ChipField = (typeof CHIP_FIELDS)[number]["name"]
 
 type MyProfile = FunctionReturnType<typeof api.profiles.mine>
 
@@ -223,45 +216,5 @@ function ProfileForm({ profile }: { profile: MyProfile }) {
         </Button>
       </div>
     </form>
-  )
-}
-
-interface SelectFieldProps {
-  control: Control<ProfileEditInput, unknown, ProfileEditValues>
-  name: Exclude<FieldPath<ProfileEditInput>, ChipField | `${ChipField}.${number}`>
-  label: string
-  options: readonly { id: string; label: string }[]
-  placeholder?: string
-  onChanged?: () => void
-}
-
-function SelectField({ control, name, label, options, placeholder, onChanged }: SelectFieldProps) {
-  return (
-    <Controller
-      control={control}
-      name={name}
-      render={({ field, fieldState }) => (
-        <Field data-invalid={fieldState.invalid}>
-          <FieldLabel htmlFor={name}>{label}</FieldLabel>
-          <Select
-            value={field.value}
-            onValueChange={(value) => {
-              field.onChange(value)
-              onChanged?.()
-            }}
-          >
-            <SelectTrigger ref={field.ref} id={name} aria-invalid={fieldState.invalid} className="w-full">
-              <SelectValue placeholder={placeholder} />
-            </SelectTrigger>
-            <SelectContent position="popper">
-              {options.map((option) => (
-                <SelectItem key={option.id} value={option.id}>{option.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FieldError errors={[fieldState.error]} />
-        </Field>
-      )}
-    />
   )
 }

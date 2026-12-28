@@ -8,6 +8,14 @@ const lastMessage = v.object({
   at: v.number(),
 })
 
+export const outingStatus = v.union(
+  v.literal("pending"), // Waiting for the team. Only the host and the team know about it
+  v.literal("declined"), // The host can change it and send it again
+  v.literal("upcoming"),
+  v.literal("cancelled"),
+  v.literal("past") // It has started
+)
+
 export default defineSchema({
   // One row per sign-up, made before the email is confirmed. The address and
   // password live inside the Convex Auth components, never here.
@@ -63,20 +71,29 @@ export default defineSchema({
     .index("by_storage", ["storageId"])
     .index("by_status", ["status"]),
 
+  // Called hangouts on screen. Members suggest free ones and the team approves them.
   outings: defineTable({
+    hostId: v.optional(v.id("users")), // Not set when the Bondii team made it
+    roomId: v.id("rooms"), // Its group chat. The members of the chat are the people going
     title: v.string(),
     description: v.string(),
     category: v.string(),
     startsAt: v.number(), // UTC milliseconds
     endsAt: v.number(),
-    area: v.string(), // Shown to every member, such as "Victoria Island, Lagos"
-    meetingPoint: v.string(), // Never returned to someone who has not booked
+    area: v.string(), // Shown to every member, such as "Victoria Island"
+    region: v.string(), // The Nigerian state it is in
+    meetingPoint: v.string(), // Only for the people going, and the team
     priceKobo: v.number(), // Whole kobo. 0 means free
     spotsTotal: v.number(),
     spotsTaken: v.number(),
     imageUrl: v.optional(v.string()),
-    status: v.union(v.literal("upcoming"), v.literal("past")),
-  }).index("by_status_and_start", ["status", "startsAt"]),
+    status: outingStatus,
+    note: v.optional(v.string()), // Why the team turned it down
+  })
+    .index("by_status_and_start", ["status", "startsAt"])
+    .index("by_status_and_region_and_start", ["status", "region", "startsAt"])
+    .index("by_host_and_status", ["hostId", "status"])
+    .index("by_room", ["roomId"]),
 
   // One person's answer about another. Two likes open a chat between them.
   choices: defineTable({
@@ -88,7 +105,7 @@ export default defineSchema({
     .index("by_from_and_choice", ["fromId", "choice"])
     .index("by_to_and_choice", ["toId", "choice"]),
 
-  // Anywhere people talk: a community, or two people who like each other.
+  // Anywhere people talk: a community, a hangout, or two people who like each other.
   rooms: defineTable(
     v.union(
       v.object({
@@ -97,6 +114,11 @@ export default defineSchema({
         description: v.string(),
         topic: v.string(),
         memberCount: v.number(),
+        messageCount: v.number(),
+        lastMessage: v.optional(lastMessage),
+      }),
+      v.object({
+        kind: v.literal("hangout"), // Its name and size are on the outing
         messageCount: v.number(),
         lastMessage: v.optional(lastMessage),
       }),

@@ -4,6 +4,7 @@ import { fail, findProfile, requireMember } from "./model/access"
 import { wordsIn } from "./model/game"
 import { limitTo } from "./model/limits"
 import { notify } from "./model/notify"
+import { partOutings } from "./model/outings"
 import { findChoice } from "./model/people"
 import { findMyRoom } from "./model/rooms"
 import { MAX_REPORT_DETAILS, REPORT_REASONS } from "../lib/chat-rules"
@@ -32,6 +33,7 @@ export const block = mutation({
     ]) {
       if (choice !== null) await ctx.db.delete("choices", choice._id)
     }
+    await partOutings(ctx, me.userId, userId)
     return null
   },
 })

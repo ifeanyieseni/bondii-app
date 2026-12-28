@@ -5,6 +5,8 @@ import { fail, findProfile, isTeam, requireMember } from "./model/access"
 import { limitTo } from "./model/limits"
 import { canNotify, devicesOf, notify, notifyAbout } from "./model/notify"
 import { findVisible } from "./model/people"
+import { findOutingOf } from "./model/rooms"
+import { formatDay, formatTimes } from "../lib/format-outing"
 import { firstName } from "../lib/people"
 import { isPushAddress } from "../lib/push-rules"
 
@@ -119,6 +121,10 @@ export const batch = internalQuery({
       return await tell(ctx, { ...text, url: "/notifications", tag: "test" }, [device.userId], null, device._id)
     }
 
+    if (about.kind === "outingNews" || about.kind === "outingJoined") {
+      return await tellAboutOuting(ctx, about, cursor)
+    }
+
     if (about.kind !== "message") {
       const rows = await ctx.db.query("team").take(MEMBERS_AT_ONCE)
       const team = await Promise.all(
@@ -127,8 +133,12 @@ export const batch = internalQuery({
           return profile !== null && (await isTeam(ctx, profile)) ? userId : null
         })
       )
-      const body = about.kind === "photo" ? "A new photo is waiting to be checked" : "There is a new report"
-      const text = { title: "Bondii team", body, url: "/team", tag: `team-${about.kind}` }
+      const { body, tab } = {
+        photo: { body: "A new photo is waiting to be checked", tab: "photos" },
+        outing: { body: "A new hangout is waiting to be checked", tab: "hangouts" },
+        report: { body: "There is a new report", tab: "reports" },
+      }[about.kind]
+      const text = { title: "Bondii team", body, url: `/team?tab=${tab}`, tag: `team-${about.kind}` }
       return await tell(ctx, text, team.filter((userId) => userId !== null), null)
     }
 
@@ -144,6 +154,7 @@ export const batch = internalQuery({
     const wanted = members.page.filter(({ userId, readCount }) => {
       if (userId === author.userId) return false
       // A community speaks up once, then stays quiet until you have read it.
+      // So does a hangout.
       return room.kind === "direct" ? readCount < about.number : readCount === about.number - 1
     })
     // Leaves out anyone who can't see the author, because of a block.
@@ -156,10 +167,16 @@ export const batch = internalQuery({
     )
     const name = firstName(author.fullName)
     const words = message.body.slice(0, PREVIEW_LENGTH)
+    const title =
+      room.kind === "direct"
+        ? name
+        : room.kind === "community"
+          ? room.name
+          : ((await findOutingOf(ctx, room._id))?.title ?? "Hangout")
     return await tell(
       ctx,
       {
-        title: room.kind === "direct" ? name : room.name,
+        title,
         body: room.kind === "direct" ? words : `${name}: ${words}`,
         url: `/chats/${room._id}`,
         tag: room._id,
@@ -169,6 +186,44 @@ export const batch = internalQuery({
     )
   },
 })
+
+type OutingAbout = Extract<Infer<typeof notifyAbout>, { kind: "outingNews" | "outingJoined" }>
+
+/** News for a hangout's host, or for everyone going. Quiet when it is out of date. */
+async function tellAboutOuting(ctx: QueryCtx, about: OutingAbout, cursor: string | null) {
+  const outing = await ctx.db.get("outings", about.outingId)
+  if (outing === null) return null
+  const text = { title: outing.title, url: `/outings/${outing._id}`, tag: `outing-${outing._id}` }
+  const isOn = outing.status === "upcoming"
+
+  if (about.kind === "outingJoined") {
+    const guest = outing.hostId && (await findVisible(ctx, outing.hostId, about.userId))
+    if (!isOn || !guest) return null
+    return await tell(ctx, { ...text, body: `${firstName(guest.fullName)} is coming` }, [outing.hostId!], null)
+  }
+
+  if (about.news === "approved" || about.news === "declined") {
+    if (!outing.hostId || (about.news === "approved" ? !isOn : outing.status !== "declined")) return null
+    const body = isOn ? "Approved. Members can join now" : `Not approved yet. ${outing.note}`
+    return await tell(ctx, { ...text, body }, [outing.hostId], null)
+  }
+
+  if (about.news === "cancelled" ? outing.status !== "cancelled" : !isOn) return null
+  const members = await ctx.db
+    .query("roomMembers")
+    .withIndex("by_room_and_user", (q) => q.eq("roomId", outing.roomId))
+    .paginate({ cursor, numItems: MEMBERS_AT_ONCE })
+  const body =
+    about.news === "cancelled"
+      ? `Cancelled. It was planned for ${formatDay(outing.startsAt)}`
+      : `${formatDay(outing.startsAt)}, ${formatTimes(outing.startsAt, outing.endsAt)}. Open Bondii for the meeting point`
+  return await tell(
+    ctx,
+    { ...text, body },
+    members.page.map(({ userId }) => userId).filter((userId) => userId !== about.exceptId),
+    members.isDone ? null : members.continueCursor
+  )
+}
 
 /** The devices of these people, or only the one named. */
 async function tell(

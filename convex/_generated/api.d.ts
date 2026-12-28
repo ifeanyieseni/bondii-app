@@ -24,6 +24,7 @@ import type * as model_messages from "../model/messages.js";
 import type * as model_moderation from "../model/moderation.js";
 import type * as model_nearby from "../model/nearby.js";
 import type * as model_notify from "../model/notify.js";
+import type * as model_outings from "../model/outings.js";
 import type * as model_people from "../model/people.js";
 import type * as model_photos from "../model/photos.js";
 import type * as model_rooms from "../model/rooms.js";
@@ -62,6 +63,7 @@ declare const fullApi: ApiFromModules<{
   "model/moderation": typeof model_moderation;
   "model/nearby": typeof model_nearby;
   "model/notify": typeof model_notify;
+  "model/outings": typeof model_outings;
   "model/people": typeof model_people;
   "model/photos": typeof model_photos;
   "model/rooms": typeof model_rooms;
