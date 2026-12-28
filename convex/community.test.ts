@@ -62,6 +62,7 @@ describe("who can get in", () => {
         () => person.mutation(api.safety.report, { userId, reason: "other", details: "" }),
         () => person.query(api.profiles.mine),
         () => person.query(api.accounts.confirmsWithPassword),
+        () => person.mutation(api.accounts.setPaused, { isPaused: true }),
         () => person.mutation(api.accounts.remove, { confirmation: "x" }),
       ]) {
         await expect(attempt()).rejects.toThrow(message)
@@ -224,7 +225,7 @@ describe("one-to-one chat", () => {
     await expect(send("  ")).rejects.toThrow("Type a message")
     await expect(send("a".repeat(2001))).rejects.toThrow("under 2000")
     const flood = async () => {
-      for (let i = 0; i < 25; i++) await send(`${i}`)
+      for (let i = 0; i < 25; i++) await send(`Hi ${i}`)
     }
     await expect(flood()).rejects.toThrow("very quickly")
   })

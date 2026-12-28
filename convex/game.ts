@@ -5,7 +5,7 @@ import { fail, requireMember } from "./model/access"
 import { answersIn, answerStatus, cardsOf } from "./model/game"
 import { limitTo } from "./model/limits"
 import { postMessage } from "./model/messages"
-import { closeForWords } from "./model/moderation"
+import { closeForWords, refusePhoneNumber } from "./model/moderation"
 import { likeEachOther } from "./model/people"
 import { findMyRoom } from "./model/rooms"
 import {
@@ -91,6 +91,7 @@ export const answer = mutation({
       fail(`Give ${firstName(game.other.fullName)} a chance to catch up first`)
     }
     if (await closeForWords(ctx, me.userId, roomId, answer)) return { status: "closed" } as const
+    await refusePhoneNumber(ctx, me.userId, game.room, answer)
 
     // One card for each question in the chat: showing both answers moves it to the end.
     if (theirs?.messageId && (await ctx.db.get("messages", theirs.messageId)) !== null) {

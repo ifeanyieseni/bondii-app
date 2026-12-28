@@ -55,6 +55,7 @@ export default defineSchema({
     photoNote: v.optional(v.string()), // Why the team turned the last photo down
     // Set when the account is closed. The email stays taken, so it can't join again.
     closed: v.optional(v.object({ at: v.number(), reason: v.string() })),
+    pausedAt: v.optional(v.number()), // Set while they take a break. Only people they chat with see them
   })
     .index("by_user", ["userId"])
     .index("by_country", ["country"]) // The newest first in a whole country, which the next one can't give
@@ -204,6 +205,18 @@ export default defineSchema({
     ),
     status: v.union(v.literal("open"), v.literal("resolved")),
   }).index("by_status", ["status"]),
+
+  // Questions to the Bondii team, and one answer to each.
+  helpRequests: defineTable({
+    userId: v.id("users"),
+    topic: v.string(),
+    body: v.string(),
+    status: v.union(v.literal("open"), v.literal("answered")),
+    reply: v.optional(v.string()), // Not set when the team closed it without one
+    isUnread: v.boolean(), // There is a reply they haven't seen
+  })
+    .index("by_user", ["userId"])
+    .index("by_status", ["status"]),
 
   // Emails kept on a developer's machine instead of being sent.
   localEmails: defineTable({

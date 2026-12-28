@@ -7,6 +7,7 @@ import { format, parseISO } from "date-fns"
 import { useState } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { api } from "@/convex/_generated/api"
+import { PauseAccount } from "@/components/account/PauseAccount"
 import { SelectField } from "@/components/form/SelectField"
 import { DeleteAccount } from "@/components/profile/DeleteAccount"
 import { ChipPicker } from "@/components/profile/ChipPicker"
@@ -67,6 +68,8 @@ export function EditProfile() {
       <PhotoManager photos={profile.photos} note={profile.photoNote} />
       <Separator />
       <ProfileForm profile={profile} />
+      <Separator />
+      <PauseAccount isPaused={profile.isPaused} />
       <Separator />
       <DeleteAccount />
     </div>

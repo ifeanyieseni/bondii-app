@@ -1,10 +1,10 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server"
 import { v } from "convex/values"
 import { mutation, query } from "./_generated/server"
-import { fail, requireMember } from "./model/access"
+import { fail, requireMember, requireNotPaused } from "./model/access"
 import { limitTo } from "./model/limits"
 import { pageOfNearest } from "./model/nearby"
-import { findChoice, findVisible, likeEachOther, personCard, toCard } from "./model/people"
+import { findChoice, findOpen, likeEachOther, personCard, toCard } from "./model/people"
 import { findDirectRoom, openDirectRoom } from "./model/rooms"
 import { ageOn, inCommon } from "../lib/people"
 
@@ -35,7 +35,7 @@ export const list = query({
       const age = ageOn(profile.birthDate, Date.now())
       if (age < (minAge ?? 0) || age > (maxAge ?? Infinity)) continue
       if ((await findChoice(ctx, me.userId, profile.userId)) !== null) continue
-      if ((await findVisible(ctx, me.userId, profile.userId)) === null) continue
+      if ((await findOpen(ctx, me.userId, profile.userId)) === null) continue
       page.push(await toCard(ctx, profile))
     }
     if (forYou) {
@@ -67,7 +67,7 @@ export const get = query({
   handler: async (ctx, args) => {
     const me = await requireMember(ctx)
     const userId = ctx.db.normalizeId("users", args.id)
-    const profile = userId === null ? null : await findVisible(ctx, me.userId, userId)
+    const profile = userId === null ? null : await findOpen(ctx, me.userId, userId)
     if (userId === null || profile === null) return null
     const liked = (await findChoice(ctx, me.userId, userId))?.choice === "like"
     const likesYou = (await findChoice(ctx, userId, me.userId))?.choice === "like"
@@ -113,7 +113,7 @@ export const likes = query({
     const page = []
     for (const { fromId, toId } of result.page) {
       const userId = received ? fromId : toId
-      const profile = await findVisible(ctx, me.userId, userId)
+      const profile = await findOpen(ctx, me.userId, userId)
       if (profile === null) continue
       // You already said no to them.
       if (received && (await findChoice(ctx, me.userId, userId))?.choice === "pass") continue
@@ -137,7 +137,8 @@ export const choose = mutation({
     const me = await requireMember(ctx)
     await limitTo(ctx, "choosePerson", me.userId)
     if (userId === me.userId) fail("That's your own profile")
-    if ((await findVisible(ctx, me.userId, userId)) === null) fail("This person isn't available")
+    if (choice === "like") requireNotPaused(me)
+    if ((await findOpen(ctx, me.userId, userId)) === null) fail("This person isn't available")
 
     const existing = await findChoice(ctx, me.userId, userId)
     if (choice === "none") {

@@ -34,6 +34,11 @@ export async function requireMember(ctx: QueryCtx | MutationCtx): Promise<Doc<"p
   return profile
 }
 
+/** For meeting someone new. Nobody does that while they are taking a break. */
+export function requireNotPaused(me: Doc<"profiles">) {
+  if (me.pausedAt !== undefined) fail("Your account is paused. Come back first, from Home")
+}
+
 /** Added from the command line only, so nobody can put themselves on the team. */
 export async function isTeam(ctx: QueryCtx | MutationCtx, profile: Doc<"profiles">) {
   if (profile.closed) return false

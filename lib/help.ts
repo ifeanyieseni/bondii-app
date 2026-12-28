@@ -1,0 +1,46 @@
+export const HELP_TOPICS = [
+  { id: "safety", label: "Someone worries me" },
+  { id: "account", label: "My account or profile" },
+  { id: "hangout", label: "A hangout" },
+  { id: "problem", label: "Something isn't working" },
+  { id: "other", label: "Something else" },
+] as const
+
+export type HelpTopic = (typeof HELP_TOPICS)[number]["id"]
+
+export const MAX_HELP_LENGTH = 1000
+/** How many messages someone can have waiting for an answer. */
+export const MAX_HELP_WAITING = 3
+
+export const HELP_QUESTIONS = [
+  {
+    question: "Someone asked me for money. What should I do?",
+    answer:
+      "Don't send anything, however urgent it sounds. Open the chat, tap the menu at the top and choose Report. You can block them there too. They won't be told.",
+  },
+  {
+    question: "Why can't I send my phone number?",
+    answer:
+      "In a private chat, phone numbers open 7 days after you both like each other. That gives you time to notice if something is wrong. They are never allowed in a community, because anyone can join one.",
+  },
+  {
+    question: "Why can't other people see my photo?",
+    answer:
+      "The Bondii team checks every photo first. You only show up to other members once a photo is approved. If we turn one down, Edit profile tells you why.",
+  },
+  {
+    question: "How do I stop someone from writing to me?",
+    answer:
+      "Open their profile or your chat, tap the menu at the top and choose Block. You stop seeing each other everywhere, and they aren't told.",
+  },
+  {
+    question: "Can I take a break without deleting my account?",
+    answer:
+      "Yes. Go to Edit profile and choose Pause my account. New people can't find you, and your chats stay. You can come back whenever you want.",
+  },
+  {
+    question: "How do I delete my account?",
+    answer:
+      "Go to the bottom of Edit profile and choose Delete my account. Your profile, photos, likes and messages go for good.",
+  },
+]

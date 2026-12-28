@@ -54,6 +54,7 @@ export const GUIDELINES = [
     title: "Keep private things private",
     points: [
       "Don't share someone's messages, photos, phone number, address, church or workplace without their permission.",
+      "Phone numbers open in a private chat after 7 days. Never put one in a community, where anyone can read it.",
       "What people share in a community, prayer requests included, stays in that community.",
     ],
   },

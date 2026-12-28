@@ -20,6 +20,9 @@ describe("the team page", () => {
     const reportId = await t.run((ctx) =>
       ctx.db.insert("reports", { reporterId: null, reportedId: userId, reason: "other", details: "", status: "open" })
     )
+    const helpId = await t.run((ctx) =>
+      ctx.db.insert("helpRequests", { userId, topic: "other", body: "Hi", status: "open", isUnread: false })
+    )
     const former = await teamMember()
     const formerId = await idOf(former)
     await t.run(async (ctx) => {
@@ -37,6 +40,8 @@ describe("the team page", () => {
         () => person.query(api.team.photos),
         () => person.query(api.team.reports),
         () => person.query(api.team.closedAccounts),
+        () => person.query(api.team.helpRequests),
+        () => person.mutation(api.team.answerHelp, { id: helpId, reply: "Hi" }),
         () => person.mutation(api.team.approvePhoto, { storageId }),
         () => person.mutation(api.team.rejectPhoto, { storageId, reason: "unclear" }),
         () => person.mutation(api.team.resolveReport, { reportId }),
@@ -58,7 +63,7 @@ describe("the team page", () => {
     expect(await run(internal.team.add, "ADA@example.com")).toBe("Added to the team")
     expect(await run(internal.team.add, "ada@example.com")).toContain("already")
     expect((await ada.query(api.users.me))?.isTeam).toBe(true)
-    expect(await ada.query(api.team.waiting)).toEqual({ photos: 0, hangouts: 0, reports: 0 })
+    expect(await ada.query(api.team.waiting)).toEqual({ photos: 0, hangouts: 0, reports: 0, help: 0 })
     expect(await run(internal.team.remove, "ada@example.com")).toBe("Removed from the team")
     await expect(ada.query(api.team.waiting)).rejects.toThrow("Only the Bondii team")
   })
@@ -77,7 +82,7 @@ describe("the team page", () => {
     await expect(team.mutation(api.team.closeAccount, { userId: teamId, reason: "fake" })).rejects.toThrow("your own")
     await team.mutation(api.team.closeAccount, { userId: benId, reason: "fake", reportId: report._id })
     await expect(ben.query(api.profiles.mine)).rejects.toThrow("account is closed")
-    expect(await team.query(api.team.waiting)).toEqual({ photos: 0, hangouts: 0, reports: 0 })
+    expect(await team.query(api.team.waiting)).toEqual({ photos: 0, hangouts: 0, reports: 0, help: 0 })
     expect(await team.query(api.team.closedAccounts)).toMatchObject([{ userId: benId }])
 
     await team.mutation(api.team.reopenAccount, { userId: benId })

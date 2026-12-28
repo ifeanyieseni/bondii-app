@@ -15,6 +15,7 @@ import type * as communities from "../communities.js";
 import type * as crons from "../crons.js";
 import type * as emails from "../emails.js";
 import type * as game from "../game.js";
+import type * as help from "../help.js";
 import type * as localEmails from "../localEmails.js";
 import type * as model_access from "../model/access.js";
 import type * as model_environment from "../model/environment.js";
@@ -54,6 +55,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   emails: typeof emails;
   game: typeof game;
+  help: typeof help;
   localEmails: typeof localEmails;
   "model/access": typeof model_access;
   "model/environment": typeof model_environment;

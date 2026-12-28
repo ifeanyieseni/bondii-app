@@ -6,7 +6,7 @@ import { fail, requireMember } from "./model/access"
 import { chatCard, chatCardFor } from "./model/game"
 import { limitTo } from "./model/limits"
 import { postMessage } from "./model/messages"
-import { closeForWords } from "./model/moderation"
+import { closeForWords, numbersOpenAt, refusePhoneNumber } from "./model/moderation"
 import { findVisible, likeEachOther } from "./model/people"
 import { mainPhotoUrl } from "./model/photos"
 import { findMyRoom } from "./model/rooms"
@@ -97,6 +97,8 @@ export const get = query({
       memberCount: v.union(v.number(), v.null()),
       messageCount: v.number(),
       canSend: v.boolean(),
+      isPaused: v.boolean(), // The other person is taking a break
+      numbersOpenAt: v.union(v.number(), v.null()), // Null once phone numbers may be shared
     })
   ),
   handler: async (ctx, args) => {
@@ -115,6 +117,9 @@ export const get = query({
       memberCount,
       messageCount: room.messageCount,
       canSend: other === null || (await likeEachOther(ctx, me.userId, other.userId)),
+      isPaused: other?.pausedAt !== undefined,
+      numbersOpenAt:
+        room.kind === "direct" && Date.now() < numbersOpenAt(room) ? numbersOpenAt(room) : null,
     }
   },
 })
@@ -199,6 +204,7 @@ export const send = mutation({
     await limitTo(ctx, "sendMessage", me.userId)
 
     if (await closeForWords(ctx, me.userId, room._id, body)) return "closed"
+    await refusePhoneNumber(ctx, me.userId, room, body)
     await postMessage(ctx, { room, membership }, { body })
     return "sent"
   },

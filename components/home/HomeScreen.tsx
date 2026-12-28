@@ -3,6 +3,7 @@
 import { Flame, MapPin } from "lucide-react"
 import Link from "next/link"
 import { api } from "@/convex/_generated/api"
+import { PausedNotice } from "@/components/account/PauseAccount"
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader"
 import { PersonDeck } from "@/components/home/PersonDeck"
 import { ExploreFilter } from "@/components/people/ExploreFilter"
@@ -51,6 +52,8 @@ export function HomeScreen() {
         <TabsContent value={tab} className="flex flex-col">
           {me === undefined ? (
             <DeckSkeleton />
+          ) : me.isPaused ? (
+            <PausedNotice />
           ) : (
             <People
               key={`${tab} ${JSON.stringify(toQuery(shown))}`} // Another tab or filter starts from the first card

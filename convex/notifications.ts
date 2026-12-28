@@ -125,6 +125,13 @@ export const batch = internalQuery({
       return await tellAboutOuting(ctx, about, cursor)
     }
 
+    if (about.kind === "helpReply") {
+      const request = await ctx.db.get("helpRequests", about.requestId)
+      if (!request?.isUnread) return null
+      const text = { title: "Bondii team", body: "We answered your message", url: "/help", tag: "help" }
+      return await tell(ctx, text, [request.userId], null)
+    }
+
     if (about.kind !== "message") {
       const rows = await ctx.db.query("team").take(MEMBERS_AT_ONCE)
       const team = await Promise.all(
@@ -137,6 +144,7 @@ export const batch = internalQuery({
         photo: { body: "A new photo is waiting to be checked", tab: "photos" },
         outing: { body: "A new hangout is waiting to be checked", tab: "hangouts" },
         report: { body: "There is a new report", tab: "reports" },
+        help: { body: "Someone needs help", tab: "help" },
       }[about.kind]
       const text = { title: "Bondii team", body, url: `/team?tab=${tab}`, tag: `team-${about.kind}` }
       return await tell(ctx, text, team.filter((userId) => userId !== null), null)

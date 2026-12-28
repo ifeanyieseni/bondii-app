@@ -50,7 +50,7 @@ export function PersonDetails({ id }: { id: string }) {
         <Empty>
           <EmptyHeader>
             <EmptyTitle>This profile isn&apos;t available</EmptyTitle>
-            <EmptyDescription>The person may have left, or the link is wrong.</EmptyDescription>
+            <EmptyDescription>They may have left or be taking a break, or the link is wrong.</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             <Button asChild variant="outline">

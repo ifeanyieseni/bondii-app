@@ -1,10 +1,15 @@
 import type { Doc, Id } from "../_generated/dataModel"
-import type { MutationCtx } from "../_generated/server"
+import type { MutationCtx, QueryCtx } from "../_generated/server"
 import { fail, findProfile } from "./access"
 import { notify } from "./notify"
 import { leaveAllOutings } from "./outings"
 import { findPhoto } from "./photos"
 import { isExplicit, isSuggestive } from "../../lib/chat-rules"
+import { formatDay } from "../../lib/format-outing"
+import { DAYS_BEFORE_NUMBERS, hasPhoneNumber, isOnlyDigits } from "../../lib/phone-numbers"
+
+const DAY = 24 * 60 * 60 * 1000
+const PARTS_CHECKED = 12 // Nobody sends a number in more messages than it has digits
 
 /** Photos of a closed account leave the queue, but are kept in case it was a mistake. */
 async function markWaitingPhotos(
@@ -63,6 +68,43 @@ export async function closeForWords(
     fail("Not sent. Bondii is no place for sexual talk, so please say it another way")
   }
   return false
+}
+
+/** When two people may share phone numbers. It gives them time to notice a scam. */
+export const numbersOpenAt = (room: Doc<"rooms">) => room._creationTime + DAYS_BEFORE_NUMBERS * DAY
+
+/** The digits someone just sent in the messages right before this one, with nothing in between. */
+async function digitsBefore(ctx: QueryCtx, roomId: Id<"rooms">, userId: Id<"users">) {
+  const latest = await ctx.db
+    .query("messages")
+    .withIndex("by_room", (q) => q.eq("roomId", roomId))
+    .order("desc")
+    .take(PARTS_CHECKED)
+  const end = latest.findIndex((message) => message.userId !== userId || !isOnlyDigits(message.body))
+  return latest.slice(0, end === -1 ? latest.length : end).reverse().map(({ body }) => body)
+}
+
+/**
+ * Stops a phone number before anyone sees it: in the first days of a private chat, and
+ * always in a community, because anyone can join one. People going to a hangout may
+ * need to call each other, so its chat allows them.
+ */
+export async function refusePhoneNumber(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  room: Doc<"rooms">,
+  body: string
+) {
+  if (room.kind === "hangout") return
+  if (room.kind === "direct" && Date.now() >= numbersOpenAt(room)) return
+  // A number sent in pieces is still a number.
+  const words = isOnlyDigits(body) ? [...(await digitsBefore(ctx, room._id, userId)), body] : [body]
+  if (!hasPhoneNumber(words.join(" "))) return
+  fail(
+    room.kind === "community"
+      ? "Not sent. Anyone can join a community, so keep phone numbers out of it"
+      : `Not sent. To keep you both safe, you can share phone numbers here from ${formatDay(numbersOpenAt(room))}`
+  )
 }
 
 /** For an account closed by mistake. */

@@ -202,3 +202,17 @@ test("nothing is offered or sent without the keys", async () => {
   await ada.mutation(api.chats.send, { roomId, body: "Hi" })
   expect(await sent()).toEqual([])
 })
+
+test("the team hears about a question, and the person hears about the answer", async () => {
+  const ada = await member("ada@example.com")
+  const team = await teamMember()
+  await turnOn(ada, "ada")
+  await settle() // The new photos
+  sendNotification.mockClear()
+  await turnOn(team, "team")
+  await ada.mutation(api.help.ask, { topic: "other", body: "Something private" })
+  expect(await sent()).toEqual(["team: Bondii team | Someone needs help"])
+  const [{ _id: id }] = await team.query(api.team.helpRequests)
+  await team.mutation(api.team.answerHelp, { id, reply: "Also private" })
+  expect(await sent()).toEqual(["ada: Bondii team | We answered your message"])
+})

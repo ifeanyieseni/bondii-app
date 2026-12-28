@@ -96,6 +96,7 @@ export const mine = query({
       v.object({ id: v.id("_storage"), url: v.union(v.string(), v.null()), isApproved: v.boolean() })
     ),
     photoNote: v.union(v.string(), v.null()),
+    isPaused: v.boolean(),
   }),
   handler: async (ctx) => {
     const me = await requireMember(ctx)
@@ -120,6 +121,7 @@ export const mine = query({
         }))
       ),
       photoNote: me.photoNote ?? null,
+      isPaused: me.pausedAt !== undefined,
     }
   },
 })

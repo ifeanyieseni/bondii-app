@@ -8,6 +8,7 @@ import type { Id } from "@/convex/_generated/dataModel"
 import { MessageComposer } from "@/components/chats/MessageComposer"
 import { MessageList } from "@/components/chats/MessageList"
 import { RoomAvatar } from "@/components/chats/RoomAvatar"
+import { SafetyNote } from "@/components/chats/SafetyNote"
 import { GameButton } from "@/components/game/GameButton"
 import { GamePanel } from "@/components/game/GamePanel"
 import { PersonMenu } from "@/components/people/PersonMenu"
@@ -89,7 +90,7 @@ export function ChatRoom({ id }: { id: string }) {
             <h1 className="truncate font-semibold tracking-tight">{room.name}</h1>
             <span className="truncate text-xs text-muted-foreground tabular-nums">
               {room.memberCount === null
-                ? "See profile"
+                ? room.isPaused ? "Taking a break" : "See profile"
                 : room.outingId
                   ? formatGoing(room.memberCount)
                   : formatMembers(room.memberCount)}
@@ -102,6 +103,9 @@ export function ChatRoom({ id }: { id: string }) {
         <p role="status" className="px-6 pb-2 text-center text-xs text-muted-foreground">
           You&apos;re offline. Messages will send when you&apos;re back.
         </p>
+      )}
+      {room.personId && room.canSend && (
+        <SafetyNote roomId={room.roomId} name={room.name} numbersOpenAt={room.numbersOpenAt} />
       )}
       {canPlay && cards !== null && <GameButton cards={cards} onOpen={() => setGame("next")} />}
       <MessageList

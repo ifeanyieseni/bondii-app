@@ -3,7 +3,7 @@ import { v } from "convex/values"
 import { internalMutation, mutation, query } from "./_generated/server"
 import { fail, requireMember } from "./model/access"
 import { limitTo } from "./model/limits"
-import { findVisible, personCard, toCard } from "./model/people"
+import { findOpen, personCard, toCard } from "./model/people"
 import { findMembership, type Community } from "./model/rooms"
 
 const MOST_COMMUNITIES = 100
@@ -72,7 +72,7 @@ export const members = query({
       .paginate(paginationOpts)
     const page = []
     for (const { userId } of result.page) {
-      const profile = await findVisible(ctx, me.userId, userId)
+      const profile = await findOpen(ctx, me.userId, userId)
       if (profile !== null) page.push(await toCard(ctx, profile))
     }
     return { ...result, page }

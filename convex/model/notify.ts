@@ -13,6 +13,8 @@ export const notifyAbout = v.union(
   v.object({ kind: v.literal("photo") }), // For the team
   v.object({ kind: v.literal("report") }), // For the team
   v.object({ kind: v.literal("outing") }), // For the team
+  v.object({ kind: v.literal("help") }), // For the team
+  v.object({ kind: v.literal("helpReply"), requestId: v.id("helpRequests") }), // For whoever asked
   v.object({
     kind: v.literal("outingNews"),
     outingId: v.id("outings"),

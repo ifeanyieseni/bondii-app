@@ -1,5 +1,7 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { BackButton } from "@/components/navigation/BackButton"
+import { inlineLinkClassName } from "@/lib/form-styles"
 import { GUIDELINES, GUIDELINES_UPDATED, SAFETY_TIPS } from "@/lib/guidelines"
 
 export const metadata: Metadata = {
@@ -41,7 +43,7 @@ export default function GuidelinesPage() {
           ))}
         </ol>
 
-        <section className="flex flex-col gap-3 border-t border-white/10 pt-8">
+        <section id="meeting" className="flex flex-col gap-3 border-t border-white/10 pt-8">
           <h2 className="text-h3">When you meet in person</h2>
           <ul className={listClassName}>
             {SAFETY_TIPS.map((tip) => (
@@ -54,7 +56,9 @@ export default function GuidelinesPage() {
           <h2 className="text-h3">If someone breaks these rules</h2>
           <p className="text-sm leading-relaxed text-white/80">
             Stop replying and keep screenshots of what happened. If you are in danger, call the
-            emergency services first: 112 in Nigeria, or your local emergency number.
+            emergency services first: 112 in Nigeria, or your local emergency number. Then report the
+            person from their profile or chat, or{" "}
+            <Link href="/help" className={inlineLinkClassName}>message the Bondii team</Link>.
           </p>
           <p className="text-sm leading-relaxed text-white/80">
             Sexual content closes an account straight away. For everything else, we may remove

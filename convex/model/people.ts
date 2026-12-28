@@ -48,6 +48,16 @@ export async function findVisible(ctx: Ctx, viewerId: Id<"users">, userId: Id<"u
   return profile
 }
 
+/**
+ * Someone's profile, for places where people find each other. Someone who is taking a break
+ * only shows up for people they already chat with.
+ */
+export async function findOpen(ctx: Ctx, viewerId: Id<"users">, userId: Id<"users">) {
+  const profile = await findVisible(ctx, viewerId, userId)
+  if (profile?.pausedAt === undefined || userId === viewerId) return profile
+  return (await likeEachOther(ctx, viewerId, userId)) ? profile : null
+}
+
 export async function findChoice(ctx: Ctx, fromId: Id<"users">, toId: Id<"users">) {
   return await ctx.db
     .query("choices")

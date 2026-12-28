@@ -3,6 +3,7 @@
 import { Heart, X } from "lucide-react"
 import Link from "next/link"
 import { api } from "@/convex/_generated/api"
+import { PausedNotice } from "@/components/account/PauseAccount"
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader"
 import { useChoose } from "@/components/people/ChoiceProvider"
 import { ExploreFilter } from "@/components/people/ExploreFilter"
@@ -18,7 +19,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { revealClassName } from "@/lib/motion"
 import { isSameFilter, NO_FILTERS, toQuery, usePeopleFilter } from "@/lib/people-filter"
-import { useMemberPages } from "@/lib/use-member-query"
+import { useMemberPages, useMemberQuery } from "@/lib/use-member-query"
 import { cn } from "@/lib/utils"
 
 const PAGE_SIZE = 20
@@ -26,6 +27,7 @@ const PAGE_SIZE = 20
 export function ExploreScreen() {
   const { filters, setFilters } = usePeopleFilter()
   const args = toQuery(filters)
+  const isPaused = useMemberQuery(api.profiles.mine, {})?.isPaused
 
   return (
     <div className="flex flex-col">
@@ -34,12 +36,16 @@ export function ExploreScreen() {
         action={<ExploreFilter filters={filters} onChange={setFilters} />}
       />
       <main className="px-6 pt-4 pb-32 text-foreground">
-        <PeopleGrid
-          key={JSON.stringify(args)} // A new filter starts from the first page again
-          isFiltered={!isSameFilter(filters, NO_FILTERS)}
-          onClear={() => setFilters(NO_FILTERS)}
-          args={args}
-        />
+        {isPaused ? (
+          <PausedNotice />
+        ) : (
+          <PeopleGrid
+            key={JSON.stringify(args)} // A new filter starts from the first page again
+            isFiltered={!isSameFilter(filters, NO_FILTERS)}
+            onClear={() => setFilters(NO_FILTERS)}
+            args={args}
+          />
+        )}
       </main>
     </div>
   )

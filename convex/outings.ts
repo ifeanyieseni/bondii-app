@@ -2,7 +2,7 @@ import { paginationOptsValidator, paginationResultValidator } from "convex/serve
 import { v } from "convex/values"
 import type { Doc } from "./_generated/dataModel"
 import { internalMutation, mutation, query } from "./_generated/server"
-import { fail, isTeam, requireMember } from "./model/access"
+import { fail, isTeam, requireMember, requireNotPaused } from "./model/access"
 import { limitTo } from "./model/limits"
 import { refuseSexualWords } from "./model/moderation"
 import { notify } from "./model/notify"
@@ -158,6 +158,7 @@ export const propose = mutation({
   returns: v.id("outings"),
   handler: async (ctx, { id, ...answers }) => {
     const me = await requireMember(ctx)
+    requireNotPaused(me)
     requirePhoto(me)
     const checked = outingRules.safeParse(answers)
     if (!checked.success) fail(checked.error.issues[0].message)
@@ -217,6 +218,7 @@ export const join = mutation({
     if (membership !== null) return null
     if (outing.startsAt <= Date.now()) fail("This hangout has started")
     if (outing.priceKobo > 0) fail("Booking for this one isn't open yet")
+    requireNotPaused(me)
     requirePhoto(me)
     if (outing.spotsTaken >= outing.spotsTotal) fail("This hangout is full")
     await limitTo(ctx, "joinOuting", me.userId)

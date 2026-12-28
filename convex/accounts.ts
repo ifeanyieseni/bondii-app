@@ -2,14 +2,38 @@ import { v } from "convex/values"
 import { components, internal } from "./_generated/api"
 import type { Doc, Id } from "./_generated/dataModel"
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
-import { requireMember } from "./model/access"
+import { fail, requireMember } from "./model/access"
 import { answersIn } from "./model/game"
-import { dropOut } from "./model/outings"
+import { limitTo } from "./model/limits"
+import { dropOut, outingsBy } from "./model/outings"
 import { allPhotoIds, deletePhoto } from "./model/photos"
 import { findOutingOf } from "./model/rooms"
 import { DELETE_WORD } from "../lib/account"
 
 const BATCH = 100
+
+/** Takes a break, or comes back. New people can't find you meanwhile, and your chats stay. */
+export const setPaused = mutation({
+  args: { isPaused: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { isPaused }) => {
+    const me = await requireMember(ctx)
+    if (isPaused === (me.pausedAt !== undefined)) return null
+    await limitTo(ctx, "pauseAccount", me.userId)
+    if (isPaused) {
+      // Strangers can join a hangout, so its host can't be out of sight.
+      const hosting = [
+        ...(await outingsBy(ctx, me.userId, "pending")),
+        ...(await outingsBy(ctx, me.userId, "upcoming")),
+      ]
+      if (hosting.length > 0) {
+        fail(`You're hosting ${hosting[0].title}. Cancel it first, or pause once it has started`)
+      }
+    }
+    await ctx.db.patch("profiles", me._id, { pausedAt: isPaused ? Date.now() : undefined })
+    return null
+  },
+})
 
 /** Someone who only ever used Google has no password to confirm with. */
 async function hasPassword(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
@@ -95,6 +119,10 @@ export const eraseRest = internalMutation({
       ...(await ctx.db
         .query("blocks")
         .withIndex("by_blocked", (q) => q.eq("blockedId", userId))
+        .take(BATCH)),
+      ...(await ctx.db
+        .query("helpRequests")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
         .take(BATCH)),
     ]
     for (const row of rows) await ctx.db.delete(row._id)

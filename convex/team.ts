@@ -7,6 +7,7 @@ import * as moderation from "./model/moderation"
 import { notify } from "./model/notify"
 import { scheduleReminder } from "./model/outings"
 import { allPhotoIds, deletePhoto, findPhoto } from "./model/photos"
+import { HELP_TOPICS, MAX_HELP_LENGTH } from "../lib/help"
 import { ageOn } from "../lib/people"
 import { OUTING_REASONS } from "../lib/outing-rules"
 import { PHOTO_REASONS, reasonLabel } from "../lib/team"
@@ -30,10 +31,21 @@ const waitingOutings = (ctx: QueryCtx) =>
     .withIndex("by_status_and_start", (q) => q.eq("status", "pending"))
     .take(MOST_SHOWN)
 
+const waitingHelp = (ctx: QueryCtx) =>
+  ctx.db
+    .query("helpRequests")
+    .withIndex("by_status", (q) => q.eq("status", "open"))
+    .take(MOST_SHOWN)
+
 /** How much is waiting, for the menu and the tabs. Stops counting at 50. */
 export const waiting = query({
   args: {},
-  returns: v.object({ photos: v.number(), hangouts: v.number(), reports: v.number() }),
+  returns: v.object({
+    photos: v.number(),
+    hangouts: v.number(),
+    reports: v.number(),
+    help: v.number(),
+  }),
   handler: async (ctx) => {
     await requireTeam(ctx)
     const photos = await ctx.db
@@ -45,7 +57,13 @@ export const waiting = query({
       .query("reports")
       .withIndex("by_status", (q) => q.eq("status", "open"))
       .take(MOST_SHOWN)
-    return { photos: photos.length, hangouts: hangouts.length, reports: reports.length }
+    const help = await waitingHelp(ctx)
+    return {
+      photos: photos.length,
+      hangouts: hangouts.length,
+      reports: reports.length,
+      help: help.length,
+    }
   },
 })
 
@@ -319,6 +337,60 @@ export const removeReportedMessage = mutation({
       await ctx.db.patch("rooms", room._id, { lastMessage: undefined })
     }
     await log(ctx, me.userId, report.reportedId, "Removed a message")
+    return null
+  },
+})
+
+/** Messages to the team that nobody has answered, oldest first. */
+export const helpRequests = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      _id: v.id("helpRequests"),
+      sentAt: v.number(),
+      topic: v.string(),
+      body: v.string(),
+      person: v.object({ userId: v.id("users"), name: v.string(), isClosed: v.boolean() }),
+    })
+  ),
+  handler: async (ctx) => {
+    await requireTeam(ctx)
+    const list = await Promise.all(
+      (await waitingHelp(ctx)).map(async ({ _id, _creationTime, topic, body, userId }) => {
+        const profile = await findProfile(ctx, userId)
+        return (
+          profile && {
+            _id,
+            sentAt: _creationTime,
+            topic: HELP_TOPICS.find(({ id }) => id === topic)?.label ?? "Something else",
+            body,
+            person: { userId, name: profile.fullName, isClosed: profile.closed !== undefined },
+          }
+        )
+      })
+    )
+    return list.filter((request) => request !== null)
+  },
+})
+
+/** Answers someone, or closes their message when there is nothing to say. */
+export const answerHelp = mutation({
+  args: { id: v.id("helpRequests"), reply: v.union(v.string(), v.null()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requireTeam(ctx)
+    const reply = args.reply?.trim()
+    if (reply === "") fail("Write a reply first")
+    if (reply && reply.length > MAX_HELP_LENGTH) {
+      fail(`Keep your reply under ${MAX_HELP_LENGTH} characters`)
+    }
+    const request = await ctx.db.get("helpRequests", args.id)
+    if (request === null) fail("That message is gone")
+    if (request.status === "answered") fail("Someone on the team already dealt with this")
+    await ctx.db.patch("helpRequests", args.id, { status: "answered", reply, isUnread: !!reply })
+    if (reply) await notify(ctx, { kind: "helpReply", requestId: args.id })
+    const action = reply ? "Answered a message" : "Closed a message without a reply"
+    await log(ctx, me.userId, request.userId, action)
     return null
   },
 })

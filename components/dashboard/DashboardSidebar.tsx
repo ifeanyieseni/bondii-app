@@ -2,7 +2,7 @@
 
 import { useAuthActions } from "@convex-dev/auth/react"
 import { useQuery } from "convex/react"
-import { Ban, Bell, LogOut, Pencil, ShieldCheck, User, UsersRound, type LucideIcon } from "lucide-react"
+import { Ban, Bell, LifeBuoy, LogOut, Pencil, ShieldCheck, User, UsersRound, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -38,12 +38,15 @@ export function DashboardSidebar() {
   }
 
   const queue = useQuery(api.team.waiting, user?.isTeam ? {} : "skip")
-  const waiting = queue ? queue.photos + queue.hangouts + queue.reports : 0
+  const waiting = queue ? queue.photos + queue.hangouts + queue.reports + queue.help : 0
+  const replies = useQuery(api.help.unread, user?.name ? {} : "skip") ?? 0
+  const hasNews = waiting + replies > 0
   const links: { icon: LucideIcon; label: string; href: string; count?: number }[] = [
     { icon: User, label: "My profile", href: user ? `/people/${user.userId}` : "/dashboard" },
     { icon: Pencil, label: "Edit profile", href: "/profile" },
     { icon: Bell, label: "Notifications", href: "/notifications" },
     { icon: Ban, label: "Blocked people", href: "/blocked" },
+    { icon: LifeBuoy, label: "Get help", href: "/help", count: replies },
     { icon: ShieldCheck, label: "Community guidelines", href: "/guidelines" },
     ...(user?.isTeam ? [{ icon: UsersRound, label: "Team page", href: "/team", count: waiting }] : []),
   ]
@@ -53,8 +56,17 @@ export function DashboardSidebar() {
   return (
     <Popup wide="side">
       <PopupTrigger>
-        <Button type="button" variant="secondary" size="icon-lg" aria-label="Open menu">
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon-lg"
+          aria-label={hasNews ? "Open menu, something is waiting" : "Open menu"}
+          className="relative"
+        >
           {user === undefined ? <Skeleton className="size-10 rounded-full" /> : photo}
+          {hasNews && (
+            <span aria-hidden className="absolute top-0 right-0 size-3 rounded-full bg-brand-orange ring-2 ring-background" />
+          )}
         </Button>
       </PopupTrigger>
       <PopupContent>
