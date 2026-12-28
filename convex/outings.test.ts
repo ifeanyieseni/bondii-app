@@ -175,12 +175,12 @@ describe("joining", () => {
     await expect(ada.mutation(api.outings.leave, { id })).rejects.toThrow("cancel it instead")
   })
 
-  test("needs an approved photo, and a free hangout", async () => {
+  test("needs an approved photo, and a ticket when it costs money", async () => {
     const { ben, id } = await approved()
     const newcomer = await newMember("new@example.com")
     await expect(newcomer.mutation(api.outings.join, { id })).rejects.toThrow("approved photo")
     await t.run((ctx) => ctx.db.patch("outings", id, { priceKobo: 100 }))
-    await expect(ben.mutation(api.outings.join, { id })).rejects.toThrow("isn't open yet")
+    await expect(ben.mutation(api.outings.join, { id })).rejects.toThrow("need a ticket")
   })
 
   test("near you means your state", async () => {

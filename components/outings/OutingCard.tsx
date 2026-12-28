@@ -1,13 +1,17 @@
 import type { FunctionReturnType } from "convex/server"
-import Image from "next/image"
 import Link from "next/link"
 import type { api } from "@/convex/_generated/api"
 import { OutingFacts } from "@/components/outings/OutingFacts"
+import { OutingPicture } from "@/components/outings/OutingPicture"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { formatPrice, formatSpots } from "@/lib/format-outing"
 
 export type Outing = FunctionReturnType<typeof api.outings.list>["page"][number]
+
+/** Only its host and the team have seen it so far. */
+export const isUnapproved = ({ status }: Pick<Outing, "status">) =>
+  status === "pending" || status === "declined"
 
 /** Where you stand with a hangout, or null when you have nothing to do with it. */
 export function standingIn({ status, isHost, isGoing }: Outing) {
@@ -23,14 +27,7 @@ export function OutingCard({ outing }: { outing: Outing }) {
     <Link href={`/outings/${outing._id}`} className="block rounded-2xl outline-none transition-transform focus-visible:ring-2 focus-visible:ring-brand-gold active:scale-[0.98] motion-reduce:transition-none">
       <Card className="transition-colors hover:bg-muted">
         {outing.imageUrl && (
-          <Image
-            src={outing.imageUrl}
-            alt=""
-            width={800}
-            height={450}
-            sizes="(max-width: 448px) 100vw, 448px"
-            className="aspect-video w-full object-cover"
-          />
+          <OutingPicture url={outing.imageUrl} isPrivate={isUnapproved(outing)} />
         )}
         <CardHeader>
           <CardTitle className="break-words">{outing.title}</CardTitle>

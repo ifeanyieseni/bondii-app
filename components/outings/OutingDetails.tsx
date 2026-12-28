@@ -2,12 +2,15 @@
 
 import { useMutation } from "convex/react"
 import type { FunctionReturnType } from "convex/server"
-import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useState } from "react"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
+import { BuyTicket } from "@/components/outings/BuyTicket"
+import { isUnapproved } from "@/components/outings/OutingCard"
 import { OutingFacts } from "@/components/outings/OutingFacts"
+import { OutingPicture } from "@/components/outings/OutingPicture"
 import { PersonAvatar } from "@/components/people/PersonPhoto"
 import { PersonRow } from "@/components/people/PersonRow"
 import { ConfirmButton } from "@/components/popup/ConfirmButton"
@@ -32,8 +35,9 @@ import {
 import { FieldError } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
 import { inlineLinkClassName } from "@/lib/form-styles"
-import { formatGoing, formatPrice, formatSpots } from "@/lib/format-outing"
+import { formatGoing, formatMoment, formatPrice, formatSpots } from "@/lib/format-outing"
 import { revealClassName } from "@/lib/motion"
+import { refundUntil } from "@/lib/ticket-rules"
 import { useBusy } from "@/lib/use-busy"
 import { useMemberQuery } from "@/lib/use-member-query"
 import { cn } from "@/lib/utils"
@@ -79,13 +83,11 @@ export function OutingDetails({ id }: { id: string }) {
     <div className={cn("flex flex-col gap-6", revealClassName)}>
       <Card>
         {outing.imageUrl && (
-          <Image
-            src={outing.imageUrl}
-            alt=""
-            width={800}
-            height={450}
-            sizes="(max-width: 448px) 100vw, 448px"
-            className="aspect-video w-full object-cover"
+          <OutingPicture
+            url={outing.imageUrl}
+            alt={outing.hasPhoto ? `Picture for ${outing.title}` : ""}
+            isWhole={outing.hasPhoto}
+            isPrivate={isUnapproved(outing)}
             priority
           />
         )}
@@ -128,9 +130,35 @@ export function OutingDetails({ id }: { id: string }) {
       )}
 
       <Standing outing={outing} />
+      {outing.ticket && (isGoing || outing.ticket.refundedAt) && <Ticket ticket={outing.ticket} />}
       {isGoing && status !== "pending" && status !== "declined" && <PeopleGoing id={outing._id} />}
       <WayOut outing={outing} />
     </div>
+  )
+}
+
+/** The code to show at the door, or what came back. */
+function Ticket({ ticket }: { ticket: NonNullable<Details["ticket"]> }) {
+  const price = formatPrice(ticket.paidKobo)
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle>{ticket.refundedAt ? "Refunded" : "Your ticket"}</CardTitle>
+        <CardDescription>
+          {ticket.refundedAt
+            ? `You got ${price} back on ${formatMoment(ticket.refundedAt)}.`
+            : `You paid ${price}. Show this code when you arrive.`}
+        </CardDescription>
+        <CardAction>
+          <Badge variant="outline">Test payment</Badge>
+        </CardAction>
+      </CardHeader>
+      {!ticket.refundedAt && (
+        <CardContent>
+          <p className="font-mono text-2xl font-semibold tracking-widest">{ticket.code}</p>
+        </CardContent>
+      )}
+    </Card>
   )
 }
 
@@ -177,9 +205,6 @@ function Standing({ outing }: { outing: Details }) {
       </Notice>
     )
   }
-  if (outing.priceKobo > 0) {
-    return <Notice title="Booking opens soon">You can&apos;t reserve a space yet.</Notice>
-  }
   if (outing.spotsLeft === 0) {
     return <Notice title="This hangout is full">Look again later, in case someone leaves.</Notice>
   }
@@ -188,7 +213,13 @@ function Standing({ outing }: { outing: Details }) {
 
 function Join({ outing }: { outing: Details }) {
   const join = useMutation(api.outings.join)
+  const pay = useMutation(api.payments.pay)
   const { run, isBusy, error } = useBusy()
+  const { _id: id, ticket, priceKobo } = outing
+  // They left too late for a refund, so their place is paid for.
+  const hasTicket = ticket !== null && ticket.refundedAt === null
+  const handleJoin = () => run(() => (hasTicket ? pay({ id, card: "works" }) : join({ id })))
+
   return (
     <div className="flex flex-col gap-3">
       {outing.hasSomeoneYouBlocked && (
@@ -197,15 +228,13 @@ function Join({ outing }: { outing: Details }) {
         </Notice>
       )}
       {error && <FieldError>{error}</FieldError>}
-      <Button
-        type="button"
-        variant="brand"
-        size="xl"
-        disabled={isBusy}
-        onClick={() => run(() => join({ id: outing._id }))}
-      >
-        {isBusy ? "Joining…" : "Join hangout"}
-      </Button>
+      {priceKobo > 0 && !hasTicket ? (
+        <BuyTicket outing={outing} />
+      ) : (
+        <Button type="button" variant="brand" size="xl" disabled={isBusy} onClick={handleJoin}>
+          {isBusy ? "Joining…" : hasTicket ? "Come back with your ticket" : "Join hangout"}
+        </Button>
+      )}
       <p className="text-center text-xs text-muted-foreground">
         People who are going will see your profile.{" "}
         <Link href="/guidelines" className={inlineLinkClassName}>How to stay safe</Link>
@@ -263,7 +292,13 @@ function WayOut({ outing }: { outing: Details }) {
   const cancel = useMutation(api.outings.cancel)
   const { run, isBusy, error } = useBusy()
   const { _id: id, title, status, isHost, isGoing, canCancel } = outing
-  const isUnseen = status === "pending" || status === "declined"
+  const isUnseen = isUnapproved(outing)
+  const isPaid = outing.priceKobo > 0
+  const lastRefund = refundUntil(outing.startsAt)
+  const [canRefund] = useState(() => Date.now() < lastRefund)
+  const aboutMoney = canRefund
+    ? ` You get ${formatPrice(outing.priceKobo)} back.`
+    : ` You don't get your money back, because refunds ended on ${formatMoment(lastRefund)}. You keep your ticket, and can come back if there is space.`
 
   const handleCancel = async () => {
     // One nobody else has seen is gone after this, so there is no page to stay on.
@@ -277,7 +312,7 @@ function WayOut({ outing }: { outing: Details }) {
         <ConfirmButton
           label="Leave hangout"
           title={`Leave ${title}?`}
-          description="Someone else can take your space, and you leave its group chat."
+          description={`Someone else can take your space, and you leave its group chat.${isPaid ? aboutMoney : ""}`}
           confirm="Leave"
           stay="Stay"
           isBusy={isBusy}
@@ -291,7 +326,7 @@ function WayOut({ outing }: { outing: Details }) {
           description={
             isUnseen
               ? "Nobody else has seen it. This can't be undone."
-              : "We tell everyone who is going. This can't be undone."
+              : `We tell everyone who is going${isPaid ? " and give them their money back" : ""}. This can't be undone.`
           }
           confirm={isUnseen ? "Delete it" : "Cancel it"}
           stay="Keep it"

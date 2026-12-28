@@ -223,7 +223,7 @@ async function tellAboutOuting(ctx: QueryCtx, about: OutingAbout, cursor: string
     .paginate({ cursor, numItems: MEMBERS_AT_ONCE })
   const body =
     about.news === "cancelled"
-      ? `Cancelled. It was planned for ${formatDay(outing.startsAt)}`
+      ? `Cancelled. It was planned for ${formatDay(outing.startsAt)}${outing.priceKobo > 0 ? ". Your payment is refunded" : ""}`
       : `${formatDay(outing.startsAt)}, ${formatTimes(outing.startsAt, outing.endsAt)}. Open Bondii for the meeting point`
   return await tell(
     ctx,

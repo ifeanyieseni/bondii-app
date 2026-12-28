@@ -1,6 +1,7 @@
 import * as z from "zod"
 import { STATES_BY_COUNTRY } from "./locations"
 import { withoutContactDetails } from "./profile-rules"
+import { MAX_PRICE, MIN_PRICE } from "./ticket-rules"
 
 // The hangout form and the server both use these rules, so they can't disagree.
 
@@ -11,6 +12,10 @@ const picture = (id: string) =>
   `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&q=80&w=800`
 
 /** What a hangout can be, with the picture its card shows. */
+/** The picture for a hangout that has none of its own. */
+export const stockPicture = (category: string) =>
+  ACTIVITIES.find(({ name }) => name === category)?.picture
+
 export const ACTIVITIES = [
   { name: "Coffee", picture: picture("1495474472287-4d71bcdd2085") },
   { name: "Movies", picture: picture("1485846234645-a62644f84728") },
@@ -52,6 +57,8 @@ export const lagosTime = (date: string, time: string) => Date.parse(`${date}T${t
 const text = (empty: string, max: number) =>
   withoutContactDetails(z.string().trim().min(1, empty).max(max, `Use ${max} characters or fewer`))
 
+const PRICE_PROBLEM = `Choose a price from ₦${MIN_PRICE} to ₦${MAX_PRICE.toLocaleString("en-NG")}, without kobo`
+
 export const outingRules = z
   .object({
     category: z.string().refine((name) => ACTIVITIES.some((activity) => activity.name === name), {
@@ -68,6 +75,12 @@ export const outingRules = z
     groupSize: z.number("Choose how many people").refine((size) => GROUP_SIZES.includes(size), {
       message: "Choose how many people",
     }),
+    // Only the team's form asks for it. A hangout from a member is free.
+    priceNaira: z
+      .int(PRICE_PROBLEM)
+      .min(MIN_PRICE, PRICE_PROBLEM)
+      .max(MAX_PRICE, PRICE_PROBLEM)
+      .optional(),
   })
   .refine(({ time, hours }) => endHour(time, hours) <= LATEST_END, {
     message: "Finish by 11 pm. Start earlier or make it shorter",
@@ -82,6 +95,11 @@ export const outingRules = z
     message: "Choose a date in the next 3 months",
     path: ["date"],
   })
+/** For the team, who are the only ones who can charge. */
+export const paidOutingRules = outingRules.refine(({ priceNaira }) => priceNaira !== undefined, {
+  message: "Set the price",
+  path: ["priceNaira"],
+})
 export type OutingInput = z.input<typeof outingRules>
 export type OutingValues = z.output<typeof outingRules>
 
@@ -132,7 +150,12 @@ export const OUTING_REASONS = [
   {
     id: "money",
     label: "Asks for money",
-    message: "Hangouts are free to join, so leave out any fee, ticket or collection",
+    message: "Hangouts from members are free to join, so leave out any fee, ticket or collection",
+  },
+  {
+    id: "picture",
+    label: "Picture isn't right",
+    message: "Choose another picture that fits the plan, with no phone numbers or links on it",
   },
   {
     id: "unsuitable",

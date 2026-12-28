@@ -5,7 +5,9 @@ import type { FunctionReturnType } from "convex/server"
 import Link from "next/link"
 import { api } from "@/convex/_generated/api"
 import { OutingFacts } from "@/components/outings/OutingFacts"
+import { OutingPicture } from "@/components/outings/OutingPicture"
 import { CloseAccountDialog } from "@/components/team/CloseAccountDialog"
+import { PaidHangouts } from "@/components/team/PaidHangouts"
 import { TeamEmpty, TeamLoading } from "@/components/team/TeamStates"
 import { TurnDownButton } from "@/components/team/TurnDownButton"
 import { Badge } from "@/components/ui/badge"
@@ -28,6 +30,15 @@ import { useMemberQuery } from "@/lib/use-member-query"
 type WaitingHangout = FunctionReturnType<typeof api.team.hangouts>[number]
 
 export function TeamHangouts() {
+  return (
+    <div className="flex flex-col gap-8">
+      <WaitingHangouts />
+      <PaidHangouts />
+    </div>
+  )
+}
+
+function WaitingHangouts() {
   const hangouts = useMemberQuery(api.team.hangouts, {})
 
   if (hangouts === undefined) return <TeamLoading label="Loading hangouts" />
@@ -54,6 +65,9 @@ function HangoutCard({ hangout }: { hangout: WaitingHangout }) {
 
   return (
     <Card size="sm">
+      {hangout.photoUrl && (
+        <OutingPicture url={hangout.photoUrl} alt="The picture they sent" isWhole isPrivate />
+      )}
       <CardHeader>
         <CardTitle className="break-words">{hangout.title}</CardTitle>
         <CardDescription>

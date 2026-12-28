@@ -12,6 +12,7 @@ import { Controller, useForm, type Control } from "react-hook-form"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { SelectField } from "@/components/form/SelectField"
+import { PictureField } from "@/components/outings/PictureField"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import {
@@ -35,12 +36,15 @@ import {
   MAX_PLAN,
   MAX_TITLE,
   outingRules,
+  paidOutingRules,
   START_TIMES,
   STATES,
   toOutingInput,
   type OutingInput,
   type OutingValues,
 } from "@/lib/outing-rules"
+import { MAX_PRICE, MIN_PRICE } from "@/lib/ticket-rules"
+import { uploadPhoto } from "@/lib/upload-photo"
 import { useBusy } from "@/lib/use-busy"
 import { useMemberQuery } from "@/lib/use-member-query"
 
@@ -49,8 +53,14 @@ const MONTHS_AHEAD = 90
 
 type Outing = FunctionReturnType<typeof api.outings.get>
 
+interface OutingFormProps {
+  changeId?: string
+  /** One from the Bondii team, which costs money and needs no approval. */
+  isPaid?: boolean
+}
+
 /** Plans a new hangout, or changes one the team turned down. */
-export function OutingForm({ changeId }: { changeId?: string }) {
+export function OutingForm({ changeId, isPaid = false }: OutingFormProps) {
   const profile = useMemberQuery(api.profiles.mine, {})
   const outing = useMemberQuery(api.outings.get, changeId ? { id: changeId } : "skip")
 
@@ -65,7 +75,7 @@ export function OutingForm({ changeId }: { changeId?: string }) {
       </div>
     )
   }
-  if (!profile.photos.some(({ isApproved }) => isApproved)) {
+  if (!isPaid && !profile.photos.some(({ isApproved }) => isApproved)) {
     return (
       <Empty>
         <EmptyHeader>
@@ -100,35 +110,70 @@ export function OutingForm({ changeId }: { changeId?: string }) {
       </Empty>
     )
   }
-  return <Form outing={outing ?? null} region={STATES.includes(profile.region) ? profile.region : ""} />
+  return (
+    <Form
+      outing={outing ?? null}
+      region={STATES.includes(profile.region) ? profile.region : ""}
+      isPaid={isPaid}
+    />
+  )
+}
+
+interface FormProps {
+  outing: Outing
+  region: string
+  isPaid: boolean
 }
 
 /** Starts from what was saved when the page opened, so live updates never overwrite typing. */
-function Form({ outing, region }: { outing: Outing; region: string }) {
+function Form({ outing, region, isPaid }: FormProps) {
   const router = useRouter()
   const propose = useMutation(api.outings.propose)
+  const addPaid = useMutation(api.team.addPaidHangout)
+  const createUploadUrl = useMutation(api.profiles.createUploadUrl)
+  const [savedPicture] = useState(outing?.hasPhoto ? outing.imageUrl : null)
+  const [picture, setPicture] = useState(savedPicture)
+  // Kept so that a second try after an error doesn't send the same picture again.
+  const [uploaded, setUploaded] = useState<{ source: string; id: Id<"_storage"> } | null>(null)
   const { run, isBusy, error } = useBusy()
+  // Stays off while the next page opens, so a second tap can't send it twice.
+  const [isSent, setIsSent] = useState(false)
+  const isWaiting = isBusy || isSent
   const {
     control,
     register,
     handleSubmit,
     formState: { errors },
   } = useForm<OutingInput, unknown, OutingValues>({
-    resolver: zodResolver(outingRules),
+    resolver: zodResolver(isPaid ? paidOutingRules : outingRules),
     defaultValues: outing
       ? toOutingInput(outing)
       : { category: "", title: "", description: "", date: "", time: "", region, area: "", meetingPoint: "" },
   })
 
-  const onSubmit = async (values: OutingValues) => {
+  const sendPicture = async (source: string) => {
+    if (uploaded?.source === source) return uploaded.id
+    const id = await uploadPhoto(source, () => createUploadUrl())
+    setUploaded({ source, id })
+    return id
+  }
+
+  const onSubmit = async ({ priceNaira, ...values }: OutingValues) => {
     await run(async () => {
-      const id: Id<"outings"> = await propose({ ...values, id: outing?._id })
+      const isKept = picture !== null && picture === savedPicture
+      const photoId = picture && !isKept ? await sendPicture(picture) : null
+      const id: Id<"outings"> =
+        priceNaira === undefined
+          ? await propose({ ...values, id: outing?._id, photoId: isKept ? undefined : photoId })
+          : await addPaid({ ...values, priceNaira, photoId: photoId ?? undefined })
+      setIsSent(true)
       router.replace(`/outings/${id}`)
     })
   }
 
   return (
     <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6">
+      <PictureField picture={picture} onChange={setPicture} disabled={isWaiting} />
       <SelectField
         control={control}
         name="category"
@@ -158,7 +203,9 @@ function Form({ outing, region }: { outing: Outing; region: string }) {
           aria-invalid={!!errors.description}
         />
         <FieldDescription>
-          Joining is free. If people pay for their own ticket or food, say about how much.
+          {isPaid
+            ? "Say what the price covers, so nobody expects more."
+            : "Joining is free. If people pay for their own ticket or food, say about how much."}
         </FieldDescription>
         <FieldError errors={[errors.description]} />
       </Field>
@@ -212,19 +259,42 @@ function Form({ outing, region }: { outing: Outing; region: string }) {
         name="groupSize"
         label="Group size"
         placeholder="How many people"
-        description="Counting you."
+        description={isPaid ? "How many tickets there are." : "Counting you."}
         options={GROUP_SIZES.map((size) => ({ id: size, label: `${size} people` }))}
       />
 
+      {isPaid && (
+        <Field data-invalid={!!errors.priceNaira}>
+          <FieldLabel htmlFor="priceNaira">Price in naira</FieldLabel>
+          <Input
+            {...register("priceNaira", { setValueAs: (value) => (value === "" ? undefined : Number(value)) })}
+            id="priceNaira"
+            inputMode="numeric"
+            placeholder="Such as 5000"
+            aria-invalid={!!errors.priceNaira}
+          />
+          <FieldDescription>
+            From {MIN_PRICE} to {MAX_PRICE.toLocaleString("en-NG")}. It can&apos;t change once the hangout is up.
+          </FieldDescription>
+          <FieldError errors={[errors.priceNaira]} />
+        </Field>
+      )}
+
       <div className="flex flex-col gap-3">
         {error && <FieldError>{error}</FieldError>}
-        <Button type="submit" variant="brand" size="xl" className="w-full" disabled={isBusy}>
-          {isBusy ? "Sending…" : "Send for approval"}
+        <Button type="submit" variant="brand" size="xl" className="w-full" disabled={isWaiting}>
+          {isWaiting ? "Sending…" : isPaid ? "Put it up" : "Send for approval"}
         </Button>
         <p className="text-center text-xs text-muted-foreground">
-          We check it against the{" "}
-          <Link href="/guidelines" className={inlineLinkClassName}>community guidelines</Link>{" "}
-          before anyone else sees it.
+          {isPaid ? (
+            "Members can buy a ticket right away. For now that is a test payment."
+          ) : (
+            <>
+              We check it against the{" "}
+              <Link href="/guidelines" className={inlineLinkClassName}>community guidelines</Link>{" "}
+              before anyone else sees it.
+            </>
+          )}
         </p>
       </div>
     </form>

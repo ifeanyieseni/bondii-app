@@ -19,14 +19,23 @@ export async function findPhoto(ctx: Ctx, storageId: Id<"_storage">) {
     .unique()
 }
 
-/** Ties an uploaded photo to one person and puts it in the team's queue. */
-export async function claimPhoto(ctx: MutationCtx, userId: Id<"users">, storageId: Id<"_storage">) {
+/** Refuses anything that isn't a fresh photo, such as one that belongs to someone else. */
+async function checkFreshPhoto(ctx: Ctx, storageId: Id<"_storage">) {
   const file = await ctx.db.system.get("_storage", storageId)
-  if (file === null || (await findPhoto(ctx, storageId)) !== null) {
+  const outing = await ctx.db
+    .query("outings")
+    .withIndex("by_photo", (q) => q.eq("photoId", storageId))
+    .first()
+  if (file === null || outing !== null || (await findPhoto(ctx, storageId)) !== null) {
     fail("That photo can't be used. Add it again")
   }
   const problem = getPhotoError({ type: file.contentType ?? "", size: file.size })
   if (problem) fail(problem)
+}
+
+/** Ties an uploaded photo to one person and puts it in the team's queue. */
+export async function claimPhoto(ctx: MutationCtx, userId: Id<"users">, storageId: Id<"_storage">) {
+  await checkFreshPhoto(ctx, storageId)
   const waiting = await ctx.db
     .query("photoOwners")
     .withIndex("by_status", (q) => q.eq("status", "pending"))
@@ -34,6 +43,12 @@ export async function claimPhoto(ctx: MutationCtx, userId: Id<"users">, storageI
   await ctx.db.insert("photoOwners", { storageId, userId, status: "pending" })
   // The team hears about the first one, not about every one after it.
   if (waiting === null) await notify(ctx, { kind: "photo" })
+}
+
+/** What to save on a hangout so it shows an uploaded picture. The team checks it with the plan. */
+export async function claimPicture(ctx: MutationCtx, photoId: Id<"_storage">) {
+  await checkFreshPhoto(ctx, photoId)
+  return { photoId, imageUrl: (await ctx.storage.getUrl(photoId))! }
 }
 
 /** Deletes the file itself, not just the link to it. */

@@ -39,6 +39,11 @@ export const HELP_QUESTIONS = [
       "Only people you like who like you back. They see a green dot while you have Bondii open. To turn it off, go to Edit profile and switch off Show when I'm online.",
   },
   {
+    question: "How do paid hangouts work?",
+    answer:
+      "Only the Bondii team can charge for a hangout. Open it, get a ticket, and your code shows on the page. Leave more than 24 hours before it starts and you get your money back. If we cancel, everyone does. Payments are a test for now, so no real money is taken. If a member asks you to pay them, report them.",
+  },
+  {
     question: "Can I take a break without deleting my account?",
     answer:
       "Yes. Go to Edit profile and choose Pause my account. New people can't find you, and your chats stay. You can come back whenever you want.",

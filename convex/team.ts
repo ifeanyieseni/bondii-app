@@ -5,12 +5,14 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { fail, findProfile, requireTeam } from "./model/access"
 import * as moderation from "./model/moderation"
 import { notify } from "./model/notify"
-import { scheduleReminder } from "./model/outings"
-import { allPhotoIds, deletePhoto, findPhoto } from "./model/photos"
+import { goingTo, scheduleClose, scheduleReminder } from "./model/outings"
+import { paymentsFor } from "./model/payments"
+import { allPhotoIds, claimPicture, deletePhoto, findPhoto } from "./model/photos"
+import { readPlan } from "./model/plans"
 import { releaseVoice } from "./model/voice"
 import { HELP_TOPICS, MAX_HELP_LENGTH } from "../lib/help"
 import { ageOn } from "../lib/people"
-import { OUTING_REASONS } from "../lib/outing-rules"
+import { OUTING_REASONS, paidOutingRules } from "../lib/outing-rules"
 import { PHOTO_REASONS, reasonLabel } from "../lib/team"
 
 // The team page. Every function a browser can call starts with requireTeam.
@@ -169,6 +171,7 @@ export const hangouts = query({
       region: v.string(),
       meetingPoint: v.string(),
       spotsTotal: v.number(),
+      photoUrl: v.union(v.string(), v.null()), // Uploaded by the host, so it needs a look too
       host: v.object({ userId: v.id("users"), name: v.string(), age: v.number() }),
     })
   ),
@@ -189,6 +192,7 @@ export const hangouts = query({
             region: outing.region,
             meetingPoint: outing.meetingPoint,
             spotsTotal: outing.spotsTotal,
+            photoUrl: (outing.photoId && outing.imageUrl) ?? null,
             host: {
               userId: host.userId,
               name: host.fullName,
@@ -199,6 +203,99 @@ export const hangouts = query({
       })
     )
     return list.filter((outing) => outing !== null)
+  },
+})
+
+/** Adds a hangout from Bondii itself that people pay for. Members can join it right away. */
+export const addPaidHangout = mutation({
+  args: {
+    category: v.string(),
+    title: v.string(),
+    description: v.string(),
+    date: v.string(), // YYYY-MM-DD and HH:MM, in Lagos time
+    time: v.string(),
+    hours: v.number(),
+    region: v.string(),
+    area: v.string(),
+    meetingPoint: v.string(),
+    groupSize: v.number(),
+    priceNaira: v.number(),
+    photoId: v.optional(v.id("_storage")),
+  },
+  returns: v.id("outings"),
+  handler: async (ctx, { photoId, ...answers }) => {
+    const me = await requireTeam(ctx)
+    const plan = readPlan(paidOutingRules, answers)
+    const id = await ctx.db.insert("outings", {
+      ...plan,
+      ...(photoId && (await claimPicture(ctx, photoId))),
+      roomId: await ctx.db.insert("rooms", { kind: "hangout", messageCount: 0 }),
+      spotsTaken: 0,
+      status: "upcoming",
+    })
+    await scheduleClose(ctx, id, plan.startsAt)
+    await scheduleReminder(ctx, (await ctx.db.get("outings", id))!)
+    await log(ctx, me.userId, me.userId, `Added a paid hangout: ${plan.title}`)
+    return id
+  },
+})
+
+/** Bondii's own hangouts that are coming up or going on, with who paid, to check at the door. */
+export const paidHangouts = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      _id: v.id("outings"),
+      title: v.string(),
+      startsAt: v.number(),
+      endsAt: v.number(),
+      area: v.string(),
+      region: v.string(),
+      priceKobo: v.number(),
+      spotsTotal: v.number(),
+      paidKobo: v.number(), // Refunds taken off
+      guests: v.array(
+        v.object({ userId: v.id("users"), name: v.string(), ticket: v.union(v.string(), v.null()) })
+      ),
+    })
+  ),
+  handler: async (ctx) => {
+    await requireTeam(ctx)
+    const ours = await Promise.all(
+      (["upcoming", "past"] as const).map((status) =>
+        ctx.db
+          .query("outings")
+          .withIndex("by_host_and_status", (q) => q.eq("hostId", undefined).eq("status", status))
+          .order("desc")
+          .take(MOST_SHOWN)
+      )
+    )
+    const current = ours
+      .flat()
+      .filter(({ priceKobo, endsAt }) => priceKobo > 0 && endsAt > Date.now())
+      .sort((a, b) => a.startsAt - b.startsAt)
+    return await Promise.all(
+      current.map(async (outing) => {
+        const payments = await paymentsFor(ctx, outing._id)
+        const people = await goingTo(ctx, outing, outing.spotsTotal)
+        return {
+          _id: outing._id,
+          title: outing.title,
+          startsAt: outing.startsAt,
+          endsAt: outing.endsAt,
+          area: outing.area,
+          region: outing.region,
+          priceKobo: outing.priceKobo,
+          spotsTotal: outing.spotsTotal,
+          paidKobo: payments.reduce((sum, { amountKobo }) => sum + amountKobo, 0),
+          guests: people.map(({ userId, fullName }) => ({
+            userId,
+            name: fullName,
+            ticket: payments.find((payment) => payment.userId === userId)?.ticket ?? null,
+          })),
+        }
+      })
+    )
   },
 })
 

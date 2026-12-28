@@ -4,26 +4,30 @@ import type { Doc } from "./_generated/dataModel"
 import { internalMutation, mutation, query } from "./_generated/server"
 import { fail, isTeam, requireMember, requireNotPaused } from "./model/access"
 import { limitTo } from "./model/limits"
-import { refuseSexualWords } from "./model/moderation"
 import { notify } from "./model/notify"
 import {
+  addGuest,
   cancelOuting,
   eraseOuting,
   findMyOuting,
+  findOpening,
   goingTo,
   isOpenTo,
   leaveOuting,
   outingsBy,
   outingsOf,
   outingView,
+  requirePhoto,
   scheduleClose,
   toView,
 } from "./model/outings"
+import { findPayment } from "./model/payments"
+import { claimPicture, deletePhoto } from "./model/photos"
 import { findVisible, hasBlocked, personCard, toCard } from "./model/people"
+import { readPlan } from "./model/plans"
 import { findMembership } from "./model/rooms"
-import { ACTIVITIES, lagosTime, LATE_NOTE, MAX_ACTIVE, outingRules, STATES } from "../lib/outing-rules"
+import { LATE_NOTE, MAX_ACTIVE, outingRules, STATES } from "../lib/outing-rules"
 
-const HOUR = 60 * 60 * 1000
 const MOST_PEOPLE = 100
 
 /** Hangouts that have not started, soonest first. In your state only, if you ask. */
@@ -78,7 +82,17 @@ export const get = query({
       ...outingView.fields,
       meetingPoint: v.union(v.string(), v.null()), // Null until you join
       chatId: v.union(v.id("rooms"), v.null()), // Null until you join, and before it is approved
+      hasPhoto: v.boolean(), // Uploaded, so show all of it
       note: v.union(v.string(), v.null()), // Why the team turned it down
+      // What you paid. You keep the ticket if you left too late for a refund.
+      ticket: v.union(
+        v.null(),
+        v.object({
+          code: v.string(),
+          paidKobo: v.number(),
+          refundedAt: v.union(v.number(), v.null()),
+        })
+      ),
       canCancel: v.boolean(),
       hasSomeoneYouBlocked: v.boolean(),
     })
@@ -91,6 +105,7 @@ export const get = query({
     const { outing, membership } = mine
     const isGoing = membership !== null
     const isApproved = outing.status !== "pending" && outing.status !== "declined"
+    const payment = outing.priceKobo > 0 ? await findPayment(ctx, outing._id, me.userId) : null
     const people = outing.status === "upcoming" ? await goingTo(ctx, outing, MOST_PEOPLE) : []
     const blocked = await Promise.all(
       people.map(({ userId }) => hasBlocked(ctx, me.userId, userId))
@@ -99,7 +114,13 @@ export const get = query({
       ...(await toView(ctx, outing, me.userId, isGoing)),
       meetingPoint: isGoing ? outing.meetingPoint : null,
       chatId: isGoing && isApproved ? outing.roomId : null,
+      hasPhoto: outing.photoId !== undefined,
       note: outing.note ?? null,
+      ticket: payment && {
+        code: payment.ticket,
+        paidKobo: payment.amountKobo,
+        refundedAt: payment.refundedAt ?? null,
+      },
       canCancel:
         outing.hostId === me.userId
           ? outing.status !== "past" && outing.status !== "cancelled"
@@ -129,13 +150,6 @@ export const people = query({
   },
 })
 
-/** Others should know who they are meeting. */
-function requirePhoto(me: Doc<"profiles">) {
-  if (me.photoIds.length === 0) {
-    fail("You need an approved photo first, so people can see who is coming. We check new photos soon")
-  }
-}
-
 /**
  * Sends a hangout to the team, who check it before anyone else can see it. With an
  * id, it changes one they turned down. Nothing can be changed while it waits or
@@ -154,17 +168,15 @@ export const propose = mutation({
     area: v.string(),
     meetingPoint: v.string(),
     groupSize: v.number(),
+    // A new picture, null to go without one, or left out to keep the one it has.
+    photoId: v.optional(v.union(v.id("_storage"), v.null())),
   },
   returns: v.id("outings"),
-  handler: async (ctx, { id, ...answers }) => {
+  handler: async (ctx, { id, photoId, ...answers }) => {
     const me = await requireMember(ctx)
     requireNotPaused(me)
     requirePhoto(me)
-    const checked = outingRules.safeParse(answers)
-    if (!checked.success) fail(checked.error.issues[0].message)
-    const { date, time, hours, groupSize, ...words } = checked.data
-    const { title, description, area, meetingPoint } = words
-    refuseSexualWords([title, description, area, meetingPoint], "hangout")
+    const plan = readPlan(outingRules, answers)
     await limitTo(ctx, "proposeOuting", me.userId)
 
     const waiting = await outingsBy(ctx, me.userId, "pending")
@@ -173,30 +185,27 @@ export const propose = mutation({
       fail(`You can have ${MAX_ACTIVE} hangouts at a time. Wait for one to finish, or cancel one`)
     }
 
-    const startsAt = lagosTime(date, time)
-    const outing = {
-      ...words,
-      startsAt,
-      endsAt: startsAt + hours * HOUR,
-      spotsTotal: groupSize,
-      imageUrl: ACTIVITIES.find(({ name }) => name === words.category)!.picture,
-      status: "pending" as const,
-      note: undefined,
-    }
+    const picture = photoId ? await claimPicture(ctx, photoId) : undefined
+    const outing = { ...plan, ...picture, status: "pending" as const, note: undefined }
     let outingId = id
     if (outingId === undefined) {
       const roomId = await ctx.db.insert("rooms", { kind: "hangout", messageCount: 0 })
       await ctx.db.insert("roomMembers", { roomId, userId: me.userId, readCount: 0 })
-      const rest = { hostId: me.userId, roomId, priceKobo: 0, spotsTaken: 1 } // The host
+      const rest = { hostId: me.userId, roomId, spotsTaken: 1 } // The host
       outingId = await ctx.db.insert("outings", { ...outing, ...rest })
     } else {
       const saved = await ctx.db.get("outings", outingId)
       if (saved?.hostId !== me.userId || saved.status !== "declined") {
         fail("This hangout can't be changed any more")
       }
-      await ctx.db.patch("outings", outingId, outing)
+      if (photoId === undefined && saved.photoId) outing.imageUrl = saved.imageUrl!
+      else if (saved.photoId) await deletePhoto(ctx, saved.photoId)
+      await ctx.db.patch("outings", outingId, {
+        ...outing,
+        photoId: photoId === undefined ? saved.photoId : picture?.photoId,
+      })
     }
-    await scheduleClose(ctx, outingId, startsAt)
+    await scheduleClose(ctx, outingId, plan.startsAt)
     // The team hears about the first one waiting, not about every one after it.
     const queue = await ctx.db
       .query("outings")
@@ -207,29 +216,16 @@ export const propose = mutation({
   },
 })
 
+/** For free ones. A paid one goes through payments.ts. */
 export const join = mutation({
   args: { id: v.id("outings") },
   returns: v.null(),
   handler: async (ctx, { id }) => {
     const me = await requireMember(ctx)
-    const mine = await findMyOuting(ctx, me.userId, id)
-    if (mine === null) fail("This hangout isn't available")
-    const { outing, membership } = mine
-    if (membership !== null) return null
-    if (outing.startsAt <= Date.now()) fail("This hangout has started")
-    if (outing.priceKobo > 0) fail("Booking for this one isn't open yet")
-    requireNotPaused(me)
-    requirePhoto(me)
-    if (outing.spotsTaken >= outing.spotsTotal) fail("This hangout is full")
-    await limitTo(ctx, "joinOuting", me.userId)
-    const room = await ctx.db.get("rooms", outing.roomId)
-    await ctx.db.insert("roomMembers", {
-      roomId: outing.roomId,
-      userId: me.userId,
-      readCount: room?.messageCount ?? 0,
-    })
-    await ctx.db.patch("outings", id, { spotsTaken: outing.spotsTaken + 1 })
-    await notify(ctx, { kind: "outingJoined", outingId: id, userId: me.userId })
+    const outing = await findOpening(ctx, me, id)
+    if (outing === null) return null
+    if (outing.priceKobo > 0) fail("You need a ticket for this hangout")
+    await addGuest(ctx, outing, me.userId)
     return null
   },
 })

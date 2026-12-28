@@ -4,11 +4,13 @@ import type { Doc, Id } from "../_generated/dataModel"
 import type { MutationCtx, QueryCtx } from "../_generated/server"
 import { outingStatus } from "../schema"
 import { firstName } from "../../lib/people"
-import { MAX_ACTIVE } from "../../lib/outing-rules"
-import { findProfile } from "./access"
+import { MAX_ACTIVE, stockPicture } from "../../lib/outing-rules"
+import { fail, findProfile, requireNotPaused } from "./access"
+import { limitTo } from "./limits"
 import { notify } from "./notify"
+import { refundEveryone, refundOnLeaving } from "./payments"
 import { findVisible } from "./people"
-import { mainPhotoUrl } from "./photos"
+import { deletePhoto, mainPhotoUrl } from "./photos"
 import { findMembership, findOutingOf } from "./rooms"
 
 type Ctx = QueryCtx | MutationCtx
@@ -91,6 +93,35 @@ export async function findMyOuting(ctx: Ctx, viewerId: Id<"users">, id: Id<"outi
   return { outing, membership }
 }
 
+/** Others should know who they are meeting. */
+export function requirePhoto(me: Doc<"profiles">) {
+  if (me.photoIds.length === 0) {
+    fail("You need an approved photo first, so people can see who is coming. We check new photos soon")
+  }
+}
+
+/** A hangout with a place for this person, or null when they are going already. */
+export async function findOpening(ctx: MutationCtx, me: Doc<"profiles">, id: Id<"outings">) {
+  const mine = await findMyOuting(ctx, me.userId, id)
+  if (mine === null) fail("This hangout isn't available")
+  const { outing, membership } = mine
+  if (membership !== null) return null
+  if (outing.startsAt <= Date.now()) fail("This hangout has started")
+  requireNotPaused(me)
+  requirePhoto(me)
+  if (outing.spotsTaken >= outing.spotsTotal) fail("This hangout is full")
+  await limitTo(ctx, "joinOuting", me.userId)
+  return outing
+}
+
+export async function addGuest(ctx: MutationCtx, outing: Outing, userId: Id<"users">) {
+  const { _id: outingId, roomId } = outing
+  const room = await ctx.db.get("rooms", roomId)
+  await ctx.db.insert("roomMembers", { roomId, userId, readCount: room?.messageCount ?? 0 })
+  await ctx.db.patch("outings", outingId, { spotsTaken: outing.spotsTaken + 1 })
+  await notify(ctx, { kind: "outingJoined", outingId, userId })
+}
+
 /** On the list for everyone, apart from people the host blocked and the other way round. */
 export async function isOpenTo(ctx: Ctx, viewerId: Id<"users">, outing: Outing) {
   if (outing.status !== "upcoming") return false
@@ -135,15 +166,17 @@ export async function scheduleReminder(ctx: MutationCtx, outing: Outing) {
   if (wait > 0) await notify(ctx, { kind: "outingNews", outingId: outing._id, news: "soon" }, wait)
 }
 
-/** Frees someone's place. */
+/** Frees someone's place, and gives their money back if it is early enough. */
 export async function leaveOuting(ctx: MutationCtx, outing: Outing, membership: Membership) {
+  await refundOnLeaving(ctx, outing, membership.userId)
   await ctx.db.delete("roomMembers", membership._id)
   await ctx.db.patch("outings", outing._id, { spotsTaken: outing.spotsTaken - 1 })
 }
 
-/** Calls off a hangout people may have joined, and tells them. Their chat stays open. */
+/** Calls off a hangout people may have joined, refunds them and tells them. Their chat stays open. */
 export async function cancelOuting(ctx: MutationCtx, outing: Outing, byId: Id<"users">) {
   await ctx.db.patch("outings", outing._id, { status: "cancelled" })
+  if (outing.priceKobo > 0) await refundEveryone(ctx, outing._id)
   await notify(ctx, { kind: "outingNews", outingId: outing._id, news: "cancelled", exceptId: byId })
 }
 
@@ -152,6 +185,7 @@ export async function eraseOuting(ctx: MutationCtx, outing: Outing, membership: 
   await ctx.db.delete("roomMembers", membership._id)
   await ctx.db.delete("rooms", outing.roomId)
   await ctx.db.delete("outings", outing._id)
+  if (outing.photoId) await deletePhoto(ctx, outing.photoId)
 }
 
 /** Takes someone out for good. One they host can't go ahead without them. */
@@ -162,6 +196,14 @@ export async function dropOut(ctx: MutationCtx, outing: Outing, membership: Memb
       return await eraseOuting(ctx, outing, membership)
     }
     if (outing.status === "upcoming") await cancelOuting(ctx, outing, userId)
+    if (outing.photoId) {
+      // Their picture leaves with them.
+      await ctx.db.patch("outings", outing._id, {
+        photoId: undefined,
+        imageUrl: stockPicture(outing.category),
+      })
+      await deletePhoto(ctx, outing.photoId)
+    }
   }
   await leaveOuting(ctx, outing, membership)
 }

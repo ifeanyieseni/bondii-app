@@ -13,6 +13,8 @@ export function formatTimes(startsAt: number, endsAt: number) {
   return `${time.format(startsAt)} to ${time.format(endsAt)}`
 }
 
+export const formatMoment = (at: number) => `${day.format(at)}, ${time.format(at)}`
+
 export const formatPlace = ({ area, region }: { area: string; region: string }) =>
   `${area}, ${region}`
 

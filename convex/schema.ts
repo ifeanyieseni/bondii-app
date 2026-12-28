@@ -76,6 +76,7 @@ export default defineSchema({
     .index("by_status", ["status"]),
 
   // Called hangouts on screen. Members suggest free ones and the team approves them.
+  // Only the team makes paid ones.
   outings: defineTable({
     hostId: v.optional(v.id("users")), // Not set when the Bondii team made it
     roomId: v.id("rooms"), // Its group chat. The members of the chat are the people going
@@ -91,13 +92,28 @@ export default defineSchema({
     spotsTotal: v.number(),
     spotsTaken: v.number(),
     imageUrl: v.optional(v.string()),
+    photoId: v.optional(v.id("_storage")), // The file behind imageUrl, when someone uploaded it
     status: outingStatus,
     note: v.optional(v.string()), // Why the team turned it down
   })
     .index("by_status_and_start", ["status", "startsAt"])
     .index("by_status_and_region_and_start", ["status", "region", "startsAt"])
     .index("by_host_and_status", ["hostId", "status"])
-    .index("by_room", ["roomId"]),
+    .index("by_room", ["roomId"])
+    .index("by_photo", ["photoId"]),
+
+  // One row each time someone pays for a hangout. Kept when they leave or delete their
+  // account, because money has to be accounted for.
+  payments: defineTable({
+    outingId: v.id("outings"),
+    userId: v.id("users"),
+    amountKobo: v.number(),
+    provider: v.literal("test"), // No real money moved
+    ticket: v.string(), // Shown at the door
+    refundedAt: v.optional(v.number()),
+  })
+    .index("by_outing_and_user", ["outingId", "userId"])
+    .index("by_outing_and_refund", ["outingId", "refundedAt"]),
 
   // One person's answer about another. Two likes open a chat between them.
   choices: defineTable({
