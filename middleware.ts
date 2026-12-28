@@ -25,5 +25,12 @@ export default convexAuthNextjsProxy(async (request, { isAuthenticated }) => {
 export const config = {
   // Skips the /auth handlers, which set their own cookies, picture files, and what a phone needs
   // to install the app.
-  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|manifest\\.webmanifest$|sw\\.js$|offline\\.html$|.*\\.(?:png|jpg|svg|ico|webp)$).*)"],
+  matcher: [
+    {
+      source: "/((?!auth(?:/|$)|_next/static|_next/image|manifest\\.webmanifest$|sw\\.js$|offline\\.html$|.*\\.(?:png|jpg|svg|ico|webp)$).*)",
+      // Menu links load ahead of time. Several of those renewing the session at once, with one
+      // slow reply, looks like a stolen session and logs the person out. Real visits renew it.
+      missing: [{ type: "header", key: "next-router-prefetch" }],
+    },
+  ],
 }

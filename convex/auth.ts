@@ -11,7 +11,12 @@ const RESEND_API_KEY = env.RESEND_API_KEY?.trim()
 // The cast is needed because the type names the Resend component.
 const sendEmail = internal.emails.send as unknown as typeof components.resend.lib.sendEmail
 
-const auth = setupConvexAuth({ component: components.auth })
+const auth = setupConvexAuth({
+  component: components.auth,
+  // Every function looks the session up, so signing out or closing an account still works at once.
+  // One minute, the default, made each open tab call the website every minute.
+  accessTokenTtlSeconds: 15 * 60,
+})
 export const { signOut, refreshSession, isAuthenticated } = auth
 
 // The website joins people through signUp.ts, which puts a 6-digit code in front of
