@@ -3,6 +3,7 @@ import { register as registerResend } from "@convex-dev/resend/test"
 import { describe, expect, test, vi } from "vitest"
 import { api, components, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
+import * as auth from "./auth"
 import { missingAnswers } from "../lib/profile-rules"
 import {
   addPhoto, answers, codeFor, FIRST_PAGE, idOf, member, PASSWORD, signUp, startSignUp, t, visitor,
@@ -119,9 +120,40 @@ describe("signing up", () => {
     expect(await t.run((ctx) => ctx.db.query("emailCodes").collect())).toEqual([])
   })
 
-  test("one email, one account", async () => {
+  test("one email, one account, and only its owner is told", async () => {
     await signUp("ada@example.com")
-    await expect(startSignUp("ADA@example.com")).rejects.toThrow("EMAIL_TAKEN")
+    const taken = await startSignUp("ADA@example.com")
+    const [free, code] = [await startSignUp("bisi@example.com"), await codeFor("bisi@example.com")]
+    expect(taken).toMatch(/^\S{20,}$/)
+    for (let i = 0; i < 4; i++) {
+      expect(await confirm(taken, notTheCode(code))).toEqual(WRONG)
+      expect(await confirm(free, notTheCode(code))).toEqual(WRONG)
+    }
+    expect(await confirm(taken, notTheCode(code))).toEqual(OVER)
+    expect(await confirm(free, notTheCode(code))).toEqual(OVER)
+
+    const emails = await t.run((ctx) => ctx.db.query("localEmails").collect())
+    expect(emails.filter(({ to }) => to === "ada@example.com")).toMatchObject([
+      { subject: expect.stringContaining("is your Bondii code") },
+      { subject: "You already have a Bondii account", text: expect.stringContaining("/login") },
+    ])
+    const { status } = await visitor().mutation(api.auth.signInWithEmailPassword, {
+      email: "ada@example.com", password: PASSWORD,
+    })
+    expect(status).toBe("complete")
+  })
+
+  test("a weak password gets the same answer for every address", async () => {
+    await signUp("ada@example.com")
+    for (const password of ["short", "password1234", " spaces-around-7291 ", "x".repeat(101)]) {
+      const answers = []
+      for (const email of ["ada@example.com", "nobody@example.com"]) {
+        answers.push(await visitor().mutation(api.signUp.signUpWithEmailPassword, { email, password }))
+        vi.setSystemTime(Date.now() + 20 * 60 * 1000)
+      }
+      expect(answers[0]).toMatchObject({ success: false })
+      expect(answers[0]).toEqual(answers[1])
+    }
   })
 
   test("with real email on, the code goes to Resend and nothing is kept here", async () => {
@@ -150,6 +182,72 @@ describe("signing up", () => {
     vi.stubEnv("LOCAL_DEV", "")
     expect(await t.query(api.localEmails.latest, { to: "ada@example.com" })).toBeNull()
     await expect(startSignUp("bisi@example.com")).rejects.toThrow("Email is not set up")
+  })
+})
+
+describe("nobody can find out who has an account", () => {
+  const known = "ada@example.com"
+  const unknown = "nobody@example.com"
+  /** What someone sees who tries the same thing again and again. */
+  const triesOf = async (attempt: () => Promise<object>, times = 7) => {
+    const seen = []
+    for (let i = 0; i < times; i++) {
+      const { browserSecret, ...answer } = (await attempt()) as { browserSecret?: string }
+      seen.push({ ...answer, hasSecret: browserSecret !== undefined })
+    }
+    return seen
+  }
+
+  test("by asking for codes until a limit", async () => {
+    await signUp(known)
+    vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000)
+    const ask = (email: string) => () =>
+      visitor().mutation(api.passwordReset.startPasswordRecovery, { email })
+    const [real, madeUp] = [await triesOf(ask(known)), await triesOf(ask(unknown))]
+    const without = (tries: object[]) => JSON.stringify(tries).replaceAll(known, "x").replaceAll(unknown, "x")
+    expect(without(real)).toBe(without(madeUp))
+    expect(real.at(-1)).toMatchObject({ success: false, userError: { error: "RATE_LIMITED" } })
+  })
+
+  test("by joining until a limit", async () => {
+    await signUp(known)
+    vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000)
+    const join = (email: string) => () =>
+      visitor().mutation(api.signUp.signUpWithEmailPassword, { email, password: PASSWORD })
+    const real = await triesOf(join(known))
+    expect(real).toEqual(await triesOf(join(unknown)))
+    expect(real.at(-1)).toMatchObject({ userError: { error: "RATE_LIMITED" } })
+  })
+
+  test("by logging in with a wrong password", async () => {
+    await signUp(known)
+    for (const password of ["not-it-at-all", "short", ""]) {
+      const logIn = (email: string) => () =>
+        visitor().mutation(api.auth.signInWithEmailPassword, { email, password })
+      const real = await triesOf(logIn(known))
+      expect(real).toEqual(await triesOf(logIn(unknown)))
+      expect(real[0]).toMatchObject({ status: "error", userError: { error: "INVALID_CREDENTIALS" } })
+      expect(real.at(-1)).toMatchObject({ userError: { error: "RATE_LIMITED" } })
+      vi.setSystemTime(Date.now() + 60 * 60 * 1000)
+    }
+  })
+
+  test("by calling the library's own functions", () => {
+    const inside = [
+      auth.signUpWithEmailPassword, auth.completeSignUpWithEmailPassword, auth.checkEmailPassword,
+      auth.startPasswordRecovery, auth.completePasswordRecovery,
+    ] as { isInternal?: boolean; isPublic?: boolean }[]
+    for (const { isInternal, isPublic } of inside) {
+      expect({ isInternal, isPublic }).toEqual({ isInternal: true, isPublic: undefined })
+    }
+    expect(auth).not.toHaveProperty("checkPasswordRecovery")
+  })
+
+  test("and one device can't go through a list of addresses", async () => {
+    const ask = (i: number) =>
+      visitor().mutation(api.passwordReset.startPasswordRecovery, { email: `person${i}@example.com` })
+    for (let i = 0; i < 20; i++) expect(await ask(i)).toMatchObject({ success: true })
+    expect(await ask(20)).toMatchObject({ success: false, userError: { error: "RATE_LIMITED" } })
   })
 })
 

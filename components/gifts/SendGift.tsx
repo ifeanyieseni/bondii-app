@@ -31,8 +31,9 @@ export function SendGift({ roomId, name }: { roomId: Id<"rooms">; name: string }
   const { priceKobo } = GIFTS.find(({ id }) => id === giftId)!
 
   const handlePay = async (card: TestCard) => {
-    await send({ roomId, gift: giftId, card, priceKobo, key })
-    setKey(crypto.randomUUID()) // The next one is a new gift.
+    const result = await send({ roomId, gift: giftId, card, priceKobo, key })
+    if (result === "paid") setKey(crypto.randomUUID()) // The next one is a new gift.
+    return result
   }
 
   return (

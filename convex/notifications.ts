@@ -242,7 +242,10 @@ async function tellAboutOuting(ctx: QueryCtx, about: OutingAbout, cursor: string
   return await tell(
     ctx,
     { ...text, body },
-    members.page.map(({ userId }) => userId).filter((userId) => userId !== about.exceptId),
+    [
+      ...members.page.map(({ userId }) => userId).filter((userId) => userId !== about.exceptId),
+      ...((cursor === null && about.leftIds) || []),
+    ],
     members.isDone ? null : members.continueCursor
   )
 }

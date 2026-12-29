@@ -13,18 +13,18 @@ const MAX_GUESSES = 5
 const MINUTE = 60 * 1000
 const LINK = /\/(validate-email|reset-password)\?code=([\w-]+)/
 
+const LASTS = { signUp: 15, reset: 10 } // Minutes. The library's own secret for a reset lasts 10
+
 // By the page that the library's link would open.
 const EMAILS = {
   "validate-email": {
     kind: "signUp",
-    minutes: 15,
     subject: "is your Bondii code",
     where: "Type it on the page where you signed up.",
     ignore: "If you didn't try to join Bondii, you can ignore this email.",
   },
   "reset-password": {
     kind: "reset",
-    minutes: 10, // As long as the library's own secret works
     subject: "is your code to reset your Bondii password",
     where: "Type it on the page where you asked to reset your password.",
     ignore: "If you didn't ask for this, you can ignore this email. Your password stays the same.",
@@ -33,29 +33,41 @@ const EMAILS = {
 
 const lower = (email: string) => email.trim().toLowerCase()
 
+async function saveCode(
+  ctx: MutationCtx,
+  row: { kind: CodeKind; email: string; code: string; linkCode: string; browserHash?: string }
+) {
+  const lasts = LASTS[row.kind] * MINUTE
+  const id = await ctx.db.insert("emailCodes", { ...row, wrongGuesses: 0, expiresAt: Date.now() + lasts })
+  await ctx.scheduler.runAfter(lasts, internal.emails.forgetCode, { id })
+}
+
 /** The email with a code to send instead of one with a link, or null for any other email. */
 export async function codeEmail(ctx: MutationCtx, to: string, text: string) {
   const link = text.match(LINK)
   if (link === null) return null
-  const { kind, minutes, subject, where, ignore } = EMAILS[link[1] as keyof typeof EMAILS]
+  const { kind, subject, where, ignore } = EMAILS[link[1] as keyof typeof EMAILS]
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0")
-  const id = await ctx.db.insert("emailCodes", {
-    kind,
-    email: lower(to),
-    code,
-    linkCode: link[2],
-    wrongGuesses: 0,
-    expiresAt: Date.now() + minutes * MINUTE,
-  })
-  await ctx.scheduler.runAfter(minutes * MINUTE, internal.emails.forgetCode, { id })
+  await saveCode(ctx, { kind, email: lower(to), code, linkCode: link[2] })
   return {
     subject: `${code} ${subject}`,
     text:
       `Your Bondii code is ${code}\n\n` +
-      `${where} It works for ${minutes} minutes.\n\n` +
+      `${where} It works for ${LASTS[kind]} minutes.\n\n` +
       "Don't share it with anyone. Bondii will never ask you for it.\n\n" +
       ignore,
   }
+}
+
+/**
+ * For an address we can't send a code to. It leaves a code that nobody can guess, so wrong ones
+ * are counted as they are for a real one, and nobody can tell the two apart.
+ */
+export async function pretendToSend(ctx: MutationCtx, kind: CodeKind, email: string) {
+  const browserSecret = crypto.randomUUID()
+  const browserHash = await hash(browserSecret)
+  await saveCode(ctx, { kind, email: lower(email), code: crypto.randomUUID(), linkCode: "", browserHash })
+  return browserSecret
 }
 
 /** Ties the code that was just sent to the browser that asked for it. */

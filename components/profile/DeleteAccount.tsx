@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { PaidThingsLost } from "@/components/profile/PaidThingsLost"
 import { DELETE_WORD } from "@/lib/account"
 import { useBusy } from "@/lib/use-busy"
 import { useMemberQuery } from "@/lib/use-member-query"
@@ -72,6 +73,7 @@ export function DeleteAccount() {
                 reported you, the team keeps that report.
               </AlertDialogDescription>
             </AlertDialogHeader>
+            <PaidThingsLost />
             <Field data-invalid={!!error}>
               <FieldLabel htmlFor="delete-confirmation">
                 {usesPassword ? "Your password" : `Type ${DELETE_WORD}`}

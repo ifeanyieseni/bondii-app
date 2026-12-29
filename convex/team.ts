@@ -15,6 +15,7 @@ import { HELP_TOPICS, MAX_HELP_LENGTH } from "../lib/help"
 import { ageOn } from "../lib/people"
 import { OUTING_REASONS, paidOutingRules } from "../lib/outing-rules"
 import { PHOTO_REASONS, reasonLabel } from "../lib/team"
+import { cancelUntil } from "../lib/ticket-rules"
 
 // The team page. Every function a browser can call starts with requireTeam.
 
@@ -241,7 +242,7 @@ export const addPaidHangout = mutation({
   },
 })
 
-/** Bondii's own hangouts that are coming up or going on, with who paid, to check at the door. */
+/** Bondii's own hangouts and who paid, to check at the door. They stay as long as they can be called off. */
 export const paidHangouts = query({
   args: {},
   returns: v.array(
@@ -273,7 +274,7 @@ export const paidHangouts = query({
     )
     const current = ours
       .flat()
-      .filter(({ priceKobo, endsAt }) => priceKobo > 0 && endsAt > Date.now())
+      .filter(({ priceKobo, endsAt }) => priceKobo > 0 && cancelUntil(endsAt) > Date.now())
       .sort((a, b) => a.startsAt - b.startsAt)
     return await Promise.all(
       current.map(async (outing) => {

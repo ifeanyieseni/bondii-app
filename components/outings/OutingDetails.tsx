@@ -4,7 +4,6 @@ import { useMutation } from "convex/react"
 import type { FunctionReturnType } from "convex/server"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { BuyTicket } from "@/components/outings/BuyTicket"
@@ -37,9 +36,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { inlineLinkClassName } from "@/lib/form-styles"
 import { formatGoing, formatMoment, formatPrice, formatSpots } from "@/lib/format-outing"
 import { revealClassName } from "@/lib/motion"
-import { refundUntil } from "@/lib/ticket-rules"
 import { useBusy } from "@/lib/use-busy"
 import { useMemberQuery } from "@/lib/use-member-query"
+import { useRefund } from "@/lib/use-refund"
 import { cn } from "@/lib/utils"
 
 type Details = NonNullable<FunctionReturnType<typeof api.outings.get>>
@@ -205,6 +204,9 @@ function Standing({ outing }: { outing: Details }) {
       </Notice>
     )
   }
+  if (status === "past") {
+    return <Notice title="This hangout has started">Nobody can join it any more.</Notice>
+  }
   if (outing.spotsLeft === 0) {
     return <Notice title="This hangout is full">Look again later, in case someone leaves.</Notice>
   }
@@ -290,19 +292,28 @@ function WayOut({ outing }: { outing: Details }) {
   const router = useRouter()
   const leave = useMutation(api.outings.leave)
   const cancel = useMutation(api.outings.cancel)
-  const { run, isBusy, error } = useBusy()
+  const { run, isBusy, error, setError } = useBusy()
   const { _id: id, title, status, isHost, isGoing, canCancel } = outing
   const isUnseen = isUnapproved(outing)
   const isPaid = outing.priceKobo > 0
-  const lastRefund = refundUntil(outing.startsAt)
-  const [canRefund] = useState(() => Date.now() < lastRefund)
+  const { lastRefund, canRefund, endRefunds } = useRefund(outing.startsAt)
   const aboutMoney = canRefund
     ? ` You get ${formatPrice(outing.ticket?.paidKobo ?? 0)} back.`
     : ` You don't get your money back, because refunds ended on ${formatMoment(lastRefund)}. You keep your ticket, and can come back if there is space.`
 
+  const handleLeave = () =>
+    run(async () => {
+      if ((await leave({ id, withRefund: isPaid && canRefund })) === "left") return
+      endRefunds()
+      setError("You're still going. Refunds ended while this was open, so you won't get your money back if you leave now")
+    })
+
   const handleCancel = async () => {
     // One nobody else has seen is gone after this, so there is no page to stay on.
-    if ((await run(() => cancel({ id }))) && isUnseen) router.replace(HANGOUTS)
+    // The team can't open one they called off, unless they were going.
+    if (!(await run(() => cancel({ id })))) return
+    if (isUnseen) router.replace(HANGOUTS)
+    else if (!isGoing) router.replace("/team?tab=hangouts")
   }
 
   return (
@@ -316,7 +327,7 @@ function WayOut({ outing }: { outing: Details }) {
           confirm="Leave"
           stay="Stay"
           isBusy={isBusy}
-          onConfirm={() => run(() => leave({ id }))}
+          onConfirm={handleLeave}
         />
       )}
       {canCancel && (

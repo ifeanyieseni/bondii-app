@@ -7,7 +7,6 @@ const PUBLIC_PAGES = [
   "/",
   "/login",
   "/signup",
-  "/validate-email",
   "/forgot-password",
   "/guidelines",
 ]

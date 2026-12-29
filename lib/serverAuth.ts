@@ -9,7 +9,6 @@ export const auth = setupConvexAuthServer({
   signIn: [
     api.auth.signInWithEmailPassword,
     api.signUp.completeSignUpWithEmailPassword,
-    api.auth.completeSignUpWithEmailPassword, // Links sent before there were codes
     api.passwordReset.completePasswordRecovery,
     api.auth.completeSignInWithGoogle,
   ],

@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest"
 import { api, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
-import { idOf, member, newMember, PASSWORD, signUp, t, teamMember } from "../tests/app"
+import { FIRST_PAGE, idOf, member, newMember, PASSWORD, signUp, t, teamMember } from "../tests/app"
 
 type Person = Awaited<ReturnType<typeof signUp>>
 
@@ -20,6 +20,7 @@ const freePlan = {
 }
 const plan = { ...freePlan, priceNaira: 5000 }
 const DAY_BEFORE = new Date("2027-01-15T13:00:00Z") // Exactly 24 hours before it starts
+const WEEK_AFTER = new Date("2027-01-23T16:00:00Z") // A week after it ends
 const view = (person: Person, id: Id<"outings">) => person.query(api.outings.get, { id })
 const buy = (person: Person, id: Id<"outings">) => person.mutation(api.payments.pay, { id, card: "works", priceKobo: 500_000 })
 const payments = () => t.run((ctx) => ctx.db.query("payments").collect())
@@ -51,9 +52,12 @@ describe("paying for a hangout", () => {
 
   test("a card the bank turns down changes nothing", async () => {
     const { ben, id } = await onSale()
-    await expect(ben.mutation(api.payments.pay, { id, card: "declined", priceKobo: 500_000 })).rejects.toThrow("Nothing was taken")
+    const tryCard = () => ben.mutation(api.payments.pay, { id, card: "declined", priceKobo: 500_000 })
+    expect(await tryCard()).toBe("declined")
     expect(await view(ben, id)).toMatchObject({ isGoing: false, ticket: null, spotsLeft: 3 })
     expect(await payments()).toEqual([])
+    for (let i = 1; i < 10; i++) await tryCard()
+    await expect(tryCard()).rejects.toThrow("tried to pay a lot") // No trying card after card
   })
 
   test("nobody gets in without paying, and a free one takes no money", async () => {
@@ -110,6 +114,22 @@ describe("getting your money back", () => {
     expect(await payments()).toHaveLength(1)
   })
 
+  test("is never promised to someone and then not given", async () => {
+    const { ben, chi, id } = await onSale()
+    const pay = (person: Person, withRefund: boolean) =>
+      person.mutation(api.payments.pay, { id, card: "works", priceKobo: 500_000, withRefund })
+    vi.setSystemTime(DAY_BEFORE.getTime() - 1)
+    expect(await pay(ben, true)).toBe("paid")
+    vi.setSystemTime(DAY_BEFORE)
+    expect(await ben.mutation(api.outings.leave, { id, withRefund: true })).toBe("refunds_ended")
+    expect(await view(ben, id)).toMatchObject({ isGoing: true, ticket: { refundedAt: null } })
+    expect(await ben.mutation(api.outings.leave, { id, withRefund: false })).toBe("left")
+    expect(await view(ben, id)).toMatchObject({ isGoing: false, ticket: { refundedAt: null } })
+    expect(await pay(chi, true)).toBe("refunds_ended")
+    expect(await payments()).toHaveLength(1)
+    expect(await pay(chi, false)).toBe("paid")
+  })
+
   test("comes to everyone when we cancel, however late, even to those who left", async () => {
     const { team, ben, chi, id } = await onSale()
     await buy(ben, id)
@@ -128,6 +148,67 @@ describe("getting your money back", () => {
     expect(news?.notice.body).toContain("Your payment is refunded")
   })
 
+  test("is told to people who had left, once, and they can open the page", async () => {
+    vi.stubEnv("VAPID_PUBLIC_KEY", "public")
+    vi.stubEnv("VAPID_PRIVATE_KEY", "private")
+    const { team, ben, chi, id } = await onSale()
+    const dayo = await member("dayo@example.com", { fullName: "Dayo Bello" })
+    await buy(ben, id)
+    await buy(dayo, id)
+    await dayo.mutation(api.outings.leave, { id }) // Early, so already refunded
+    await buy(chi, id)
+    vi.setSystemTime(DAY_BEFORE)
+    await chi.mutation(api.outings.leave, { id })
+    await team.mutation(api.outings.cancel, { id })
+
+    const newsOf = async (person: Person) =>
+      (await person.query(api.news.list, { paginationOpts: FIRST_PAGE })).page.map(({ kind }) => kind)
+    expect(await newsOf(chi)).toEqual(["cancelled"])
+    expect(await newsOf(ben)).toEqual(["cancelled"])
+    expect(await newsOf(dayo)).toEqual([])
+    expect(await chi.query(api.news.unread)).toBe(1)
+    expect(await view(chi, id)).toMatchObject({
+      status: "cancelled", isGoing: false, meetingPoint: null, chatId: null,
+      ticket: { refundedAt: DAY_BEFORE.getTime() },
+    })
+    expect(await chi.query(api.outings.people, { id })).toEqual([])
+    const stranger = await member("eze@example.com")
+    expect(await view(stranger, id)).toBeNull()
+
+    const sent = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect())
+    const alerts = sent.map(({ args }) => args[0]?.about).filter((about) => about?.news === "cancelled")
+    expect(alerts).toMatchObject([{ leftIds: [await idOf(chi)] }])
+  })
+
+  test("still comes when it falls through after the start, for a week", async () => {
+    const { team, ben, chi, id } = await onSale()
+    await buy(ben, id)
+    vi.setSystemTime(new Date("2027-01-16T13:05:00Z"))
+    await t.mutation(internal.outings.close, { id })
+    expect(await view(team, id)).toMatchObject({ status: "past", canCancel: true, meetingPoint: null })
+    expect(await view(chi, id)).toBeNull()
+    expect(await view(ben, id)).toMatchObject({ canCancel: false })
+    await expect(ben.mutation(api.outings.cancel, { id })).rejects.toThrow("Only the host")
+    await expect(chi.mutation(api.outings.cancel, { id })).rejects.toThrow("isn't available")
+    await team.mutation(api.outings.cancel, { id })
+    expect(await view(ben, id)).toMatchObject({
+      status: "cancelled", ticket: { refundedAt: new Date("2027-01-16T13:05:00Z").getTime() },
+    })
+    expect(await ben.query(api.outings.mine)).toMatchObject([{ status: "cancelled" }])
+    expect(await team.query(api.team.paidHangouts)).toEqual([])
+    await expect(team.mutation(api.outings.cancel, { id })).rejects.toThrow()
+  })
+
+  test("can't be given a week after the end", async () => {
+    const { team, ben, id } = await onSale()
+    await buy(ben, id)
+    vi.setSystemTime(WEEK_AFTER)
+    await t.mutation(internal.outings.close, { id })
+    await expect(team.mutation(api.outings.cancel, { id })).rejects.toThrow("isn't available")
+    expect(await payments()).toMatchObject([{ amountKobo: 500_000 }])
+    expect((await payments())[0].refundedAt).toBeUndefined()
+  })
+
   test("comes when an account is deleted or closed early, and the record stays", async () => {
     const { team, ben, chi, id } = await onSale()
     await buy(ben, id)
@@ -142,7 +223,7 @@ describe("getting your money back", () => {
 })
 
 describe("the team", () => {
-  test("sees who paid and their tickets until it is over", async () => {
+  test("sees who paid and their tickets as long as they can be refunded", async () => {
     const { team, ben, chi, id } = await onSale()
     await buy(ben, id)
     await buy(chi, id)
@@ -154,7 +235,9 @@ describe("the team", () => {
     vi.setSystemTime(new Date("2027-01-16T13:30:00Z"))
     await t.mutation(internal.outings.close, { id })
     expect(await team.query(api.team.paidHangouts)).toMatchObject(expected)
-    vi.setSystemTime(new Date("2027-01-16T16:30:00Z"))
+    vi.setSystemTime(WEEK_AFTER.getTime() - 1)
+    expect(await team.query(api.team.paidHangouts)).toMatchObject(expected)
+    vi.setSystemTime(WEEK_AFTER)
     expect(await team.query(api.team.paidHangouts)).toEqual([])
   })
 

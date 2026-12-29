@@ -1,7 +1,7 @@
 "use client"
 
 import { useMutation } from "convex/react"
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 import { api } from "@/convex/_generated/api"
 import { isInstalled, isIPhone } from "@/lib/install"
 import { useMemberQuery } from "@/lib/use-member-query"
@@ -35,23 +35,36 @@ async function findState(): Promise<PushState> {
   return Notification.permission === "granted" && (await findSubscription()) ? "on" : "off"
 }
 
+// One answer for the whole app, because several screens show it at the same time.
+let found: PushState = "loading"
+const listeners = new Set<() => void>()
+
+async function check() {
+  found = await findState()
+  listeners.forEach((listener) => listener())
+}
+const recheck = () => check().catch(console.error)
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  if (listeners.size === 1) {
+    recheck()
+    // They may come back from their phone's settings.
+    document.addEventListener("visibilitychange", recheck)
+  }
+  return () => {
+    listeners.delete(listener)
+    if (listeners.size === 0) document.removeEventListener("visibilitychange", recheck)
+  }
+}
+
 /** Notifications on this device, and how to turn them on and off. */
 export function usePush() {
   const publicKey = useMemberQuery(api.notifications.publicKey, {})
   const save = useMutation(api.notifications.save)
   const remove = useMutation(api.notifications.remove)
   const sendTest = useMutation(api.notifications.test)
-  const [found, setFound] = useState<PushState>("loading")
-
-  const check = useCallback(async () => setFound(await findState()), [])
-
-  useEffect(() => {
-    const recheck = () => check().catch(console.error)
-    recheck()
-    // They may come back from their phone's settings.
-    document.addEventListener("visibilitychange", recheck)
-    return () => document.removeEventListener("visibilitychange", recheck)
-  }, [check])
+  const onDevice = useSyncExternalStore<PushState>(subscribe, () => found, () => "loading")
 
   const turnOn = async () => {
     // Asked first, because an iPhone only listens right after a tap.
@@ -83,7 +96,7 @@ export function usePush() {
   }
 
   const state: PushState =
-    publicKey === undefined ? "loading" : publicKey === null ? "unavailable" : found
+    publicKey === undefined ? "loading" : publicKey === null ? "unavailable" : onDevice
   return { state, turnOn, turnOff, test }
 }
 

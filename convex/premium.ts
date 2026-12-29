@@ -2,7 +2,7 @@ import { v } from "convex/values"
 import { mutation, query } from "./_generated/server"
 import { requireMember, requireNotPaused } from "./model/access"
 import { limitTo } from "./model/limits"
-import { charge } from "./model/payments"
+import { charge, paidOrDeclined } from "./model/payments"
 import { premiumUntil } from "./model/premium"
 import { PLANS } from "../lib/premium"
 import { TEST_CARDS } from "../lib/ticket-rules"
@@ -26,14 +26,14 @@ export const buy = mutation({
     card: v.union(...TEST_CARDS.map(({ id }) => v.literal(id))),
     endsAt: v.union(v.number(), v.null()),
   },
-  returns: v.null(),
+  returns: paidOrDeclined,
   handler: async (ctx, { plan: planId, card, endsAt }) => {
     const me = await requireMember(ctx)
     requireNotPaused(me)
     const current = await premiumUntil(ctx, me.userId)
-    if (current !== null && current !== endsAt) return null
+    if (current !== null && current !== endsAt) return "paid"
     await limitTo(ctx, "buyPremium", me.userId)
-    charge(card)
+    if (!charge(card)) return "declined"
     const plan = PLANS.find(({ id }) => id === planId)!
     await ctx.db.insert("premium", {
       userId: me.userId,
@@ -42,6 +42,6 @@ export const buy = mutation({
       provider: "test",
       endsAt: (current ?? Date.now()) + plan.days * DAY,
     })
-    return null
+    return "paid"
   },
 })

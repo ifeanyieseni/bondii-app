@@ -72,15 +72,17 @@ interface PopupProps {
   onOpenChange?: (open: boolean) => void
   /** What it is on a wide screen. On a phone it always slides up from the bottom. */
   wide?: "dialog" | "side"
+  /** Holds it in place on a phone, where a swipe closes it. Also ignore onOpenChange meanwhile. */
+  isLocked?: boolean
   children: React.ReactNode
 }
 
-export function Popup({ wide = "dialog", ...props }: PopupProps) {
+export function Popup({ wide = "dialog", isLocked = false, ...props }: PopupProps) {
   const isSmall = useMediaQuery(SMALL_SCREEN)
   const parts = isSmall ? SLIDER : wide === "side" ? SIDE : DIALOG
   return (
     <PartsContext value={parts}>
-      <parts.Root {...props} />
+      {parts === SLIDER ? <Drawer dismissible={!isLocked} {...props} /> : <parts.Root {...props} />}
     </PartsContext>
   )
 }

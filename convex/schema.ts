@@ -127,7 +127,8 @@ export default defineSchema({
     refundedAt: v.optional(v.number()),
   })
     .index("by_outing_and_user", ["outingId", "userId"])
-    .index("by_outing_and_refund", ["outingId", "refundedAt"]),
+    .index("by_outing_and_refund", ["outingId", "refundedAt"])
+    .index("by_user_and_refund", ["userId", "refundedAt"]),
 
   // One row each time someone pays for Premium. The latest end date is the one that counts.
   // Kept for the accounts, like payments.

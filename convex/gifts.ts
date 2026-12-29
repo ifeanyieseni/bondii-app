@@ -4,7 +4,7 @@ import { fail, requireMember } from "./model/access"
 import { giftId } from "./model/gifts"
 import { limitTo } from "./model/limits"
 import { postMessage } from "./model/messages"
-import { charge } from "./model/payments"
+import { charge, paidOrDeclined } from "./model/payments"
 import { requireChat } from "./model/rooms"
 import { GIFTS } from "../lib/gifts"
 import { TEST_CARDS } from "../lib/ticket-rules"
@@ -20,7 +20,7 @@ export const send = mutation({
     priceKobo: v.number(), // The price on the page. It has to match the real one
     key: v.string(), // Made up by the page for each gift, so a second tap isn't paid for
   },
-  returns: v.null(),
+  returns: paidOrDeclined,
   handler: async (ctx, { roomId, gift: id, card, priceKobo, key }) => {
     const me = await requireMember(ctx)
     const { room, membership, other } = await requireChat(ctx, me.userId, roomId)
@@ -30,11 +30,11 @@ export const send = mutation({
       .query("gifts")
       .withIndex("by_from_and_key", (q) => q.eq("fromId", me.userId).eq("key", key))
       .first()
-    if (paid !== null) return null
+    if (paid !== null) return "paid"
     const gift = GIFTS.find((option) => option.id === id)!
     if (gift.priceKobo !== priceKobo) fail("The price has changed. Close this and look again")
     await limitTo(ctx, "sendGift", me.userId)
-    charge(card)
+    if (!charge(card)) return "declined"
     await ctx.db.insert("gifts", {
       fromId: me.userId,
       toId: other.userId,
@@ -44,6 +44,6 @@ export const send = mutation({
       key,
     })
     await postMessage(ctx, { room, membership }, { body: gift.sent, gift: id })
-    return null
+    return "paid"
   },
 })

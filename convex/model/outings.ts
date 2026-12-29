@@ -5,11 +5,12 @@ import type { MutationCtx, QueryCtx } from "../_generated/server"
 import { outingStatus } from "../schema"
 import { firstName } from "../../lib/people"
 import { MAX_ACTIVE, stockPicture } from "../../lib/outing-rules"
-import { fail, findProfile, requireNotPaused } from "./access"
+import { cancelUntil } from "../../lib/ticket-rules"
+import { fail, findProfile, isTeam, requireNotPaused } from "./access"
 import { limitTo } from "./limits"
 import { addNews, tellGoing } from "./news"
 import { notify } from "./notify"
-import { refundEveryone, refundOnLeaving } from "./payments"
+import { findPayment, refundEveryone, refundOnLeaving } from "./payments"
 import { findVisible } from "./people"
 import { deletePhoto, mainPhotoUrl } from "./photos"
 import { findMembership, findOutingOf } from "./rooms"
@@ -82,16 +83,25 @@ export async function toView(
   }
 }
 
+/** A paid one the team can call off although it started, such as when the place was shut. */
+export const canStillRefund = ({ status, priceKobo, endsAt }: Outing) =>
+  status === "past" && priceKobo > 0 && Date.now() < cancelUntil(endsAt)
+
 /**
- * A hangout this person may see, or null. Before it is approved, and once it has
- * started or been cancelled, that is only the people going. The host is one of them.
+ * A hangout this person may see, or null. Before it is approved, and once it has started or been
+ * cancelled, that is only the people going. The host is one of them. Someone who paid and left
+ * can still see that it is cancelled, and the team can open what it can still call off.
  */
-export async function findMyOuting(ctx: Ctx, viewerId: Id<"users">, id: Id<"outings">) {
+export async function findMyOuting(ctx: Ctx, me: Doc<"profiles">, id: Id<"outings">) {
   const outing = await ctx.db.get("outings", id)
   if (outing === null) return null
-  const membership = await findMembership(ctx, outing.roomId, viewerId)
-  if (membership === null && !(await isOpenTo(ctx, viewerId, outing))) return null
-  return { outing, membership }
+  const membership = await findMembership(ctx, outing.roomId, me.userId)
+  const maySee =
+    membership !== null ||
+    (await isOpenTo(ctx, me.userId, outing)) ||
+    (outing.status === "cancelled" && (await findPayment(ctx, id, me.userId)) !== null) ||
+    (canStillRefund(outing) && (await isTeam(ctx, me)))
+  return maySee ? { outing, membership } : null
 }
 
 /** Others should know who they are meeting. */
@@ -103,10 +113,10 @@ export function requirePhoto(me: Doc<"profiles">) {
 
 /** A hangout with a place for this person, or null when they are going already. */
 export async function findOpening(ctx: MutationCtx, me: Doc<"profiles">, id: Id<"outings">) {
-  const mine = await findMyOuting(ctx, me.userId, id)
-  if (mine === null) fail("This hangout isn't available")
-  const { outing, membership } = mine
-  if (membership !== null) return null
+  const mine = await findMyOuting(ctx, me, id)
+  if (mine?.membership) return null
+  if (mine === null || mine.outing.status === "cancelled") fail("This hangout isn't available")
+  const { outing } = mine
   if (outing.startsAt <= Date.now()) fail("This hangout has started")
   requireNotPaused(me)
   requirePhoto(me)
@@ -177,10 +187,20 @@ export async function leaveOuting(ctx: MutationCtx, outing: Outing, membership: 
 
 /** Calls off a hangout people may have joined, refunds them and tells them. Their chat stays open. */
 export async function cancelOuting(ctx: MutationCtx, outing: Outing, byId: Id<"users">) {
-  await ctx.db.patch("outings", outing._id, { status: "cancelled" })
-  if (outing.priceKobo > 0) await refundEveryone(ctx, outing._id)
+  const outingId = outing._id
+  await ctx.db.patch("outings", outingId, { status: "cancelled" })
   await tellGoing(ctx, outing, "cancelled", byId)
-  await notify(ctx, { kind: "outingNews", outingId: outing._id, news: "cancelled", exceptId: byId })
+
+  // Some left too late for a refund, and get it now. They aren't in the group any more.
+  const leftIds: Id<"users">[] = []
+  for (const userId of outing.priceKobo > 0 ? await refundEveryone(ctx, outingId) : []) {
+    const profile = await findProfile(ctx, userId)
+    const isGoing = (await findMembership(ctx, outing.roomId, userId)) !== null
+    if (isGoing || profile === null || profile.closed) continue
+    await addNews(ctx, { userId, kind: "cancelled", outingId })
+    leftIds.push(userId)
+  }
+  await notify(ctx, { kind: "outingNews", outingId, news: "cancelled", exceptId: byId, leftIds })
 }
 
 /** Removes a hangout nobody but its host has seen. */

@@ -17,7 +17,9 @@ import {
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { inlineLinkClassName } from "@/lib/form-styles"
-import { formatPrice } from "@/lib/format-outing"
+import { formatMoment, formatPrice } from "@/lib/format-outing"
+import { cancelUntil } from "@/lib/ticket-rules"
+import { useIsBefore } from "@/lib/use-is-before"
 import { useMemberQuery } from "@/lib/use-member-query"
 
 type PaidHangout = FunctionReturnType<typeof api.team.paidHangouts>[number]
@@ -62,6 +64,7 @@ export function PaidHangouts() {
 
 function PaidCard({ hangout }: { hangout: PaidHangout }) {
   const { guests, spotsTotal, priceKobo, paidKobo } = hangout
+  const isOver = !useIsBefore(hangout.endsAt)
   return (
     <Card size="sm">
       <CardHeader>
@@ -77,6 +80,12 @@ function PaidCard({ hangout }: { hangout: PaidHangout }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <OutingFacts outing={hangout} />
+        {isOver && (
+          <p className="text-sm text-muted-foreground">
+            It&apos;s over. If it didn&apos;t go ahead, open it and cancel it before{" "}
+            {formatMoment(cancelUntil(hangout.endsAt))} to give everyone their money back.
+          </p>
+        )}
         {guests.length > 0 && (
           <ul aria-label="Guests and their tickets" className="flex flex-col gap-2">
             {guests.map(({ userId, name, ticket }) => (

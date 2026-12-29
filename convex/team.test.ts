@@ -2,7 +2,8 @@ import { describe, expect, test, vi } from "vitest"
 import { api, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import {
-  addPhoto, answers, approveAll, FIRST_PAGE, idOf, member, newMember, PASSWORD, signUp, t, teamMember, visitor,
+  addPhoto, answers, approveAll, codeFor, FIRST_PAGE, idOf, member, newMember, PASSWORD, signUp, startSignUp, t,
+  teamMember, visitor,
 } from "../tests/app"
 
 const { birthDate, ...edits } = answers
@@ -300,6 +301,7 @@ describe("deleting an account", () => {
     const ben = await member("ben@example.com")
     await team.mutation(api.team.closeAccount, { userId: await idOf(ben), reason: "sexual" })
     await expect(ben.mutation(api.accounts.remove, { confirmation: PASSWORD })).rejects.toThrow("account is closed")
-    await expect(signUp("ben@example.com")).rejects.toThrow("EMAIL_TAKEN")
+    await startSignUp("ben@example.com")
+    expect(await codeFor("ben@example.com")).toBeNull() // The email says there is an account already
   })
 })

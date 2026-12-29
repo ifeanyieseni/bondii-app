@@ -2,7 +2,7 @@ import type { FunctionReturnType } from "convex/server"
 import { describe, expect, test } from "vitest"
 import { api, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
-import { addPhoto, answers, FIRST_PAGE, idOf, matched, member, pair, signUp, t, teamMember } from "../tests/app"
+import { addPhoto, answers, codeFor, FIRST_PAGE, idOf, matched, member, pair, signUp, startSignUp, t, teamMember } from "../tests/app"
 
 type Member = Awaited<ReturnType<typeof member>>
 
@@ -333,7 +333,8 @@ describe("staying safe", () => {
     expect(await team.query(api.team.closedAccounts)).toMatchObject([
       { userId: benId, reason: "Sexual content in a message" },
     ])
-    await expect(signUp("ben@example.com")).rejects.toThrow("EMAIL_TAKEN")
+    await startSignUp("ben@example.com")
+    expect(await codeFor("ben@example.com")).toBeNull() // The email says there is an account already
 
     await team.mutation(api.team.reopenAccount, { userId: benId })
     expect(await bodies(ada, roomId)).toEqual(["Hi"])

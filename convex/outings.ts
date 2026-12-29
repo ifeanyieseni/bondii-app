@@ -8,6 +8,7 @@ import { notify } from "./model/notify"
 import {
   addGuest,
   cancelOuting,
+  canStillRefund,
   eraseOuting,
   findMyOuting,
   findOpening,
@@ -21,7 +22,7 @@ import {
   scheduleClose,
   toView,
 } from "./model/outings"
-import { findPayment, priceFor } from "./model/payments"
+import { findPayment, isRefundable, priceFor } from "./model/payments"
 import { claimPicture, deletePhoto } from "./model/photos"
 import { findVisible, hasBlocked, personCard, toCard } from "./model/people"
 import { readPlan } from "./model/plans"
@@ -55,11 +56,8 @@ export const list = query({
 })
 
 /** Still worth a place under "Your hangouts". */
-function isCurrent({ status, startsAt, endsAt }: Doc<"outings">) {
-  if (status === "past") return endsAt > Date.now()
-  if (status === "cancelled") return startsAt > Date.now()
-  return true
-}
+const isCurrent = ({ status, endsAt }: Doc<"outings">) =>
+  (status !== "past" && status !== "cancelled") || endsAt > Date.now()
 
 /** The hangouts you host or joined, soonest first. */
 export const mine = query({
@@ -101,7 +99,7 @@ export const get = query({
   handler: async (ctx, args) => {
     const me = await requireMember(ctx)
     const id = ctx.db.normalizeId("outings", args.id)
-    const mine = id === null ? null : await findMyOuting(ctx, me.userId, id)
+    const mine = id === null ? null : await findMyOuting(ctx, me, id)
     if (mine === null) return null
     const { outing, membership } = mine
     const isGoing = membership !== null
@@ -126,7 +124,7 @@ export const get = query({
       canCancel:
         outing.hostId === me.userId
           ? outing.status !== "past" && outing.status !== "cancelled"
-          : outing.status === "upcoming" && (await isTeam(ctx, me)),
+          : (outing.status === "upcoming" || canStillRefund(outing)) && (await isTeam(ctx, me)),
       hasSomeoneYouBlocked: blocked.includes(true),
     }
   },
@@ -138,7 +136,7 @@ export const people = query({
   returns: v.array(personCard),
   handler: async (ctx, { id }) => {
     const me = await requireMember(ctx)
-    const mine = await findMyOuting(ctx, me.userId, id)
+    const mine = await findMyOuting(ctx, me, id)
     // Not an error, because the page may still be open when someone leaves or is blocked.
     if (mine === null || mine.membership === null) return []
     const profiles = await Promise.all(
@@ -232,16 +230,18 @@ export const join = mutation({
   },
 })
 
+/** Takes you out. Nothing happens when the page promised a refund and it is too late for one. */
 export const leave = mutation({
-  args: { id: v.id("outings") },
-  returns: v.null(),
-  handler: async (ctx, { id }) => {
+  args: { id: v.id("outings"), withRefund: v.optional(v.boolean()) },
+  returns: v.union(v.literal("left"), v.literal("refunds_ended")),
+  handler: async (ctx, { id, withRefund }) => {
     const me = await requireMember(ctx)
-    const mine = await findMyOuting(ctx, me.userId, id)
-    if (mine === null || mine.membership === null) return null
+    const mine = await findMyOuting(ctx, me, id)
+    if (mine === null || mine.membership === null) return "left"
     if (mine.outing.hostId === me.userId) fail("You're the host, so cancel it instead")
+    if (withRefund && !isRefundable(mine.outing)) return "refunds_ended"
     await leaveOuting(ctx, mine.outing, mine.membership)
-    return null
+    return "left"
   },
 })
 
@@ -251,7 +251,7 @@ export const cancel = mutation({
   returns: v.null(),
   handler: async (ctx, { id }) => {
     const me = await requireMember(ctx)
-    const mine = await findMyOuting(ctx, me.userId, id)
+    const mine = await findMyOuting(ctx, me, id)
     if (mine === null) fail("This hangout isn't available")
     const { outing, membership } = mine
     const isHost = outing.hostId === me.userId
@@ -260,7 +260,7 @@ export const cancel = mutation({
       await eraseOuting(ctx, outing, membership)
       return null
     }
-    if (outing.status !== "upcoming") fail("This hangout can't be cancelled any more")
+    if (outing.status !== "upcoming" && !canStillRefund(outing)) fail("This hangout can't be cancelled any more")
     await cancelOuting(ctx, outing, me.userId)
     if (!isHost && outing.hostId) {
       await ctx.db.insert("teamLog", {

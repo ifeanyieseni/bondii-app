@@ -37,8 +37,8 @@ export default function SignInPage({ isReturning }: { isReturning: boolean }) {
       router.replace("/dashboard")
       return
     }
-    // The same words for a wrong password and an unknown email, so this page
-    // doesn't tell a stranger who has a Bondii account.
+    // The server answers the same for a wrong password and an unknown email, so nobody
+    // can find out here who has a Bondii account.
     const { userError } = result
     const message =
       userError.error === "RATE_LIMITED" || userError.error === "OTHER_ERROR"

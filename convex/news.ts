@@ -59,9 +59,10 @@ const HOLDS: Record<Exclude<NewsItem["kind"], "like">, (status: Doc<"outings">["
 /** One piece of news as it stands today, or null when it isn't true or yours to see any more. */
 async function toItem(
   ctx: QueryCtx,
-  myId: Id<"users">,
+  me: Doc<"profiles">,
   { _id, _creationTime: at, isUnread, kind, aboutId, outingId }: Doc<"news">
 ): Promise<NewsItem | null> {
+  const { userId: myId } = me
   const item = { _id, at, isUnread, kind, person: null, roomId: null, outing: null }
 
   if (kind === "like") {
@@ -69,8 +70,9 @@ async function toItem(
     return like && { ...item, person: await toPerson(ctx, like.profile), roomId: like.roomId }
   }
 
-  const mine = outingId ? await findMyOuting(ctx, myId, outingId) : null
-  if (!mine?.membership || !HOLDS[kind](mine.outing.status)) return null
+  const mine = outingId ? await findMyOuting(ctx, me, outingId) : null
+  if (mine === null || !HOLDS[kind](mine.outing.status)) return null
+  if (mine.membership === null && kind !== "cancelled") return null
   const { outing } = mine
   let person: NewsItem["person"] = null
   if (kind === "joined") {
@@ -96,13 +98,13 @@ export const list = query({
   args: { paginationOpts: paginationOptsValidator },
   returns: paginationResultValidator(newsItem),
   handler: async (ctx, { paginationOpts }) => {
-    const { userId } = await requireMember(ctx)
+    const me = await requireMember(ctx)
     const result = await ctx.db
       .query("news")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .withIndex("by_user", (q) => q.eq("userId", me.userId))
       .order("desc")
       .paginate(paginationOpts)
-    const items = await Promise.all(result.page.map((news) => toItem(ctx, userId, news)))
+    const items = await Promise.all(result.page.map((news) => toItem(ctx, me, news)))
     return { ...result, page: items.filter((item) => item !== null) }
   },
 })
@@ -118,9 +120,9 @@ export const unread = query({
   args: {},
   returns: v.number(),
   handler: async (ctx) => {
-    const { userId } = await requireMember(ctx)
-    const rows = await unreadOf(ctx, userId).take(MOST_COUNTED)
-    const items = await Promise.all(rows.map((news) => toItem(ctx, userId, news)))
+    const me = await requireMember(ctx)
+    const rows = await unreadOf(ctx, me.userId).take(MOST_COUNTED)
+    const items = await Promise.all(rows.map((news) => toItem(ctx, me, news)))
     return items.filter((item) => item !== null).length
   },
 })

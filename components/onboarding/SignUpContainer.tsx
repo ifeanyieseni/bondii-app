@@ -72,8 +72,8 @@ export function SignUpContainer({ isReturning }: { isReturning: boolean }) {
           email={sentTo}
           description={
             <>
-              We sent 6 digits to <span className="break-words text-white">{sentTo}</span>. If you
-              don&apos;t see them, look in your spam folder.
+              We emailed <span className="break-words text-white">{sentTo}</span>. Type the 6 digits
+              from that email. If you don&apos;t see it, look in your spam folder.
             </>
           }
           Check={CheckSignUpCode}

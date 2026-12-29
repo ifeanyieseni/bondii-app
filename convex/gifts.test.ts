@@ -50,13 +50,20 @@ describe("gifts", () => {
 
   test("nothing is sent when the bank says no, and the same gift can be tried again", async () => {
     const { ada, roomId } = await matched()
-    await expect(
-      ada.mutation(api.gifts.send, { roomId, ...flowers, card: "declined" })
-    ).rejects.toThrow("Nothing was taken")
+    expect(await ada.mutation(api.gifts.send, { roomId, ...flowers, card: "declined" })).toBe("declined")
     expect(await rows()).toEqual([])
     expect(await messagesOf(ada, roomId)).toEqual([])
-    await ada.mutation(api.gifts.send, { roomId, ...flowers })
+    expect(await ada.mutation(api.gifts.send, { roomId, ...flowers })).toBe("paid")
     expect(await rows()).toHaveLength(1)
+  })
+
+  test("trying card after card stops at the limit", async () => {
+    const { ada, roomId } = await matched()
+    const tryCard = () => ada.mutation(api.gifts.send, { roomId, ...flowers, card: "declined" })
+    let tries = 0
+    await expect((async () => { for (; tries < 100; tries++) await tryCard() })()).rejects.toThrow()
+    expect(tries).toBe(5)
+    expect(await rows()).toEqual([])
   })
 
   test("nobody pays a price they didn't see, or sends something that isn't a gift", async () => {

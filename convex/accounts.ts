@@ -7,7 +7,9 @@ import { answersIn } from "./model/game"
 import { limitTo } from "./model/limits"
 import { forgetOnline } from "./model/online"
 import { dropOut, outingsBy } from "./model/outings"
+import { unusedTickets } from "./model/payments"
 import { allPhotoIds, deletePhoto } from "./model/photos"
+import { premiumUntil } from "./model/premium"
 import { findOutingOf } from "./model/rooms"
 import { eraseMessage } from "./model/voice"
 import { DELETE_WORD } from "../lib/account"
@@ -47,6 +49,29 @@ export const confirmsWithPassword = query({
   args: {},
   returns: v.boolean(),
   handler: async (ctx) => await hasPassword(ctx, (await requireMember(ctx)).userId),
+})
+
+/** What you paid for and would lose with your account. */
+export const paidFor = query({
+  args: {},
+  returns: v.object({
+    premiumEndsAt: v.union(v.number(), v.null()),
+    tickets: v.array(
+      v.object({ id: v.id("outings"), title: v.string(), startsAt: v.number(), paidKobo: v.number() })
+    ),
+  }),
+  handler: async (ctx) => {
+    const { userId } = await requireMember(ctx)
+    return {
+      premiumEndsAt: await premiumUntil(ctx, userId),
+      tickets: (await unusedTickets(ctx, userId)).map(({ outing, amountKobo }) => ({
+        id: outing._id,
+        title: outing.title,
+        startsAt: outing.startsAt,
+        paidKobo: amountKobo,
+      })),
+    }
+  },
 })
 
 /**

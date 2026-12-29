@@ -26,6 +26,7 @@ export const notifyAbout = v.union(
       v.literal("soon")
     ),
     exceptId: v.optional(v.id("users")), // Whoever did it
+    leftIds: v.optional(v.array(v.id("users"))), // People who left, but get their money back
   }),
   v.object({
     kind: v.literal("outingJoined"), // For the host

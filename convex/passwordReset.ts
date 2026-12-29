@@ -4,10 +4,10 @@ import {
   type StartPasswordRecoveryResult,
 } from "@convex-dev/auth/methods/email-password/server"
 import { v } from "convex/values"
-import { api } from "./_generated/api"
+import { internal } from "./_generated/api"
 import { mutation, query } from "./_generated/server"
-import { bindToBrowser, checkCode, endCodes } from "./model/emailCodes"
-import { waitForCodes } from "./model/limits"
+import { bindToBrowser, checkCode, endCodes, pretendToSend } from "./model/emailCodes"
+import { waitToSend } from "./model/limits"
 
 // A new password with a 6-digit code instead of a link. All three take and give what the
 // library's own do, so its hooks work with `api.passwordReset`.
@@ -15,17 +15,18 @@ import { waitForCodes } from "./model/limits"
 /** Emails a code. An address without an account gets the same answer, and no email. */
 export const startPasswordRecovery = mutation({
   args: { email: v.string() },
-  handler: async (ctx, { email }): Promise<StartPasswordRecoveryResult> => {
-    const retryAfterMs = await waitForCodes(ctx, "reset", email)
+  handler: async (ctx, args): Promise<StartPasswordRecoveryResult> => {
+    const email = args.email.trim()
+    const retryAfterMs = await waitToSend(ctx, "reset", email)
     if (retryAfterMs > 0) return { success: false, userError: { error: "RATE_LIMITED", retryAfterMs } }
 
-    const result: StartPasswordRecoveryResult = await ctx.runMutation(api.auth.startPasswordRecovery, { email })
+    const result: StartPasswordRecoveryResult = await ctx.runMutation(internal.auth.startPasswordRecovery, { email })
     if (result.success) {
       await bindToBrowser(ctx, result.sentTo, result.browserSecret)
       return { ...result, sentTo: email }
     }
     if (result.userError.error !== "EMAIL_NOT_FOUND") return result
-    return { success: true, browserSecret: crypto.randomUUID(), sentTo: email }
+    return { success: true, browserSecret: await pretendToSend(ctx, "reset", email), sentTo: email }
   },
 })
 
@@ -48,7 +49,7 @@ export const completePasswordRecovery = mutation({
     const check = await checkCode(ctx, "reset", browserSecret, emailCode)
     // One answer for every bad code, so it doesn't tell a stranger who has an account.
     if (check.error !== null) return { status: "error", userError: { error: "INCORRECT_CODE" } }
-    const result: CompletePasswordRecoveryResult = await ctx.runMutation(api.auth.completePasswordRecovery, {
+    const result: CompletePasswordRecoveryResult = await ctx.runMutation(internal.auth.completePasswordRecovery, {
       emailCode: check.linkCode,
       browserSecret,
       newPassword,

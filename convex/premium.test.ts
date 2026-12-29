@@ -68,11 +68,11 @@ describe("buying Premium", () => {
 
   test("gives nothing when the bank says no", async () => {
     const ada = await member("ada@example.com")
-    await expect(
-      ada.mutation(api.premium.buy, { plan: "month", card: "declined", endsAt: null })
-    ).rejects.toThrow("Nothing was taken")
+    const tryCard = () => ada.mutation(api.premium.buy, { plan: "month", card: "declined", endsAt: null })
+    for (let i = 0; i < 10; i++) expect(await tryCard()).toBe("declined")
     expect(await endOf(ada)).toBeNull()
     expect(await rows()).toEqual([])
+    await expect(tryCard()).rejects.toThrow() // No trying card after card
   })
 
   test("needs a finished profile that isn't paused", async () => {
@@ -159,4 +159,24 @@ describe("with Premium", () => {
     await ada.mutation(api.outings.leave, { id })
     expect((await view()).ticket).toMatchObject({ paidKobo: 450_000, refundedAt: expect.any(Number) })
   })
+})
+
+test("before deleting an account, you can see what you paid for and lose", async () => {
+  const team = await teamMember()
+  const soon: Id<"outings"> = await team.mutation(api.team.addPaidHangout, plan)
+  const later = await team.mutation(api.team.addPaidHangout, { ...plan, title: "Later one", date: "2027-01-30" })
+  const ada = await member("ada@example.com")
+  const paidFor = () => ada.query(api.accounts.paidFor)
+  expect(await paidFor()).toEqual({ premiumEndsAt: null, tickets: [] })
+  for (const id of [soon, later]) await ada.mutation(api.payments.pay, { id, card: "works", priceKobo: 500_000 })
+  await buy(ada)
+  expect(await paidFor()).toMatchObject({
+    premiumEndsAt: await endOf(ada),
+    tickets: [{ title: "Later one", paidKobo: 500_000 }, { title: plan.title }],
+  })
+  await ada.mutation(api.outings.leave, { id: later }) // Refunded
+  vi.setSystemTime(new Date("2027-01-15T14:00:00Z"))
+  await ada.mutation(api.outings.leave, { id: soon }) // Too late, so the ticket is still theirs
+  expect((await paidFor()).tickets).toMatchObject([{ id: soon }])
+  await expect(t.query(api.accounts.paidFor)).rejects.toThrow("Log in")
 })
