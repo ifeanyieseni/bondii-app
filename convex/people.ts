@@ -4,6 +4,7 @@ import { mutation, query } from "./_generated/server"
 import { fail, requireMember, requireNotPaused } from "./model/access"
 import { limitTo } from "./model/limits"
 import { pageOfNearest } from "./model/nearby"
+import { addNews } from "./model/news"
 import { findChoice, findOpen, likeEachOther, personCard, toCard } from "./model/people"
 import { premiumUntil } from "./model/premium"
 import { findDirectRoom, openDirectRoom } from "./model/rooms"
@@ -161,6 +162,9 @@ export const choose = mutation({
       await ctx.db.insert("choices", { fromId: me.userId, toId: userId, choice })
     } else if (existing.choice !== choice) {
       await ctx.db.patch("choices", existing._id, { choice })
+    }
+    if (choice === "like" && existing?.choice !== "like") {
+      await addNews(ctx, { userId, kind: "like", aboutId: me.userId })
     }
     if (!(await likeEachOther(ctx, me.userId, userId))) return null
     return await openDirectRoom(ctx, me.userId, userId)

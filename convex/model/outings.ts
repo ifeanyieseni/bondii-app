@@ -7,6 +7,7 @@ import { firstName } from "../../lib/people"
 import { MAX_ACTIVE, stockPicture } from "../../lib/outing-rules"
 import { fail, findProfile, requireNotPaused } from "./access"
 import { limitTo } from "./limits"
+import { addNews, tellGoing } from "./news"
 import { notify } from "./notify"
 import { refundEveryone, refundOnLeaving } from "./payments"
 import { findVisible } from "./people"
@@ -119,6 +120,7 @@ export async function addGuest(ctx: MutationCtx, outing: Outing, userId: Id<"use
   const room = await ctx.db.get("rooms", roomId)
   await ctx.db.insert("roomMembers", { roomId, userId, readCount: room?.messageCount ?? 0 })
   await ctx.db.patch("outings", outingId, { spotsTaken: outing.spotsTaken + 1 })
+  if (outing.hostId) await addNews(ctx, { userId: outing.hostId, kind: "joined", aboutId: userId, outingId })
   await notify(ctx, { kind: "outingJoined", outingId, userId })
 }
 
@@ -163,7 +165,7 @@ export async function scheduleClose(ctx: MutationCtx, id: Id<"outings">, startsA
 export async function scheduleReminder(ctx: MutationCtx, outing: Outing) {
   const lagosHour = new Date(outing.startsAt + HOUR).getUTCHours()
   const wait = outing.startsAt - (lagosHour < 10 ? 12 : 3) * HOUR - Date.now()
-  if (wait > 0) await notify(ctx, { kind: "outingNews", outingId: outing._id, news: "soon" }, wait)
+  if (wait > 0) await ctx.scheduler.runAfter(wait, internal.news.remind, { id: outing._id })
 }
 
 /** Frees someone's place, and gives their money back if it is early enough. */
@@ -177,6 +179,7 @@ export async function leaveOuting(ctx: MutationCtx, outing: Outing, membership: 
 export async function cancelOuting(ctx: MutationCtx, outing: Outing, byId: Id<"users">) {
   await ctx.db.patch("outings", outing._id, { status: "cancelled" })
   if (outing.priceKobo > 0) await refundEveryone(ctx, outing._id)
+  await tellGoing(ctx, outing, "cancelled", byId)
   await notify(ctx, { kind: "outingNews", outingId: outing._id, news: "cancelled", exceptId: byId })
 }
 

@@ -18,6 +18,15 @@ export const outingStatus = v.union(
   v.literal("past") // It has started
 )
 
+export const newsKind = v.union(
+  v.literal("like"), // Someone likes you. Reads as a match once you like them too
+  v.literal("joined"), // Someone is coming to a hangout you host
+  v.literal("approved"), // The team's answer to a hangout you suggested
+  v.literal("declined"),
+  v.literal("cancelled"), // A hangout you were going to
+  v.literal("soon") // A hangout you are going to starts in a few hours
+)
+
 export default defineSchema({
   // One row per sign-up, made before the email is confirmed. The address and
   // password live inside the Convex Auth components, never here.
@@ -239,6 +248,20 @@ export default defineSchema({
   })
     .index("by_status", ["status"])
     .index("by_voice_and_status", ["message.voice.storageId", "status"]),
+
+  // What each person's notifications page lists. Only who and what: the words are worked
+  // out when it is read, so it never shows something that is no longer true. See news.ts.
+  news: defineTable({
+    userId: v.id("users"), // Whose page it is on
+    kind: newsKind,
+    aboutId: v.optional(v.id("users")), // Who liked or joined
+    outingId: v.optional(v.id("outings")),
+    isUnread: v.boolean(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_user_and_unread", ["userId", "isUnread"])
+    .index("by_user_and_subject", ["userId", "kind", "outingId", "aboutId"])
+    .index("by_about", ["aboutId"]),
 
   // Questions to the Bondii team, and one answer to each.
   helpRequests: defineTable({

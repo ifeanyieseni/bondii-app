@@ -118,7 +118,7 @@ export const batch = internalQuery({
       const device = await ctx.db.get("pushDevices", about.deviceId)
       if (device === null) return null
       const text = { title: "Bondii", body: "Notifications are working" }
-      return await tell(ctx, { ...text, url: "/notifications", tag: "test" }, [device.userId], null, device._id)
+      return await tell(ctx, { ...text, url: "/notifications?tab=settings", tag: "test" }, [device.userId], null, device._id)
     }
 
     if (about.kind === "outingNews" || about.kind === "outingJoined") {

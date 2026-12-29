@@ -128,6 +128,14 @@ export const eraseRest = internalMutation({
         .query("helpRequests")
         .withIndex("by_user", (q) => q.eq("userId", userId))
         .take(BATCH)),
+      ...(await ctx.db
+        .query("news")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .take(BATCH)),
+      ...(await ctx.db
+        .query("news")
+        .withIndex("by_about", (q) => q.eq("aboutId", userId))
+        .take(BATCH)),
     ]
     for (const row of rows) await ctx.db.delete(row._id)
 

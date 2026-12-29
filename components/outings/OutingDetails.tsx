@@ -170,7 +170,7 @@ function Standing({ outing }: { outing: Details }) {
     return (
       <Notice title="Waiting for approval">
         We check every hangout before other members can see it.{" "}
-        <Link href="/notifications" className={inlineLinkClassName}>Turn on notifications</Link>{" "}
+        <Link href="/notifications?tab=settings" className={inlineLinkClassName}>Turn on notifications</Link>{" "}
         and we&apos;ll tell you.
       </Notice>
     )

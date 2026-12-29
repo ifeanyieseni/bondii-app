@@ -43,10 +43,10 @@ const READ_DELAY = 3000
 
 export async function notify(
   ctx: MutationCtx,
-  about: Infer<typeof notifyAbout>,
-  delay = about.kind === "message" ? READ_DELAY : 0
+  about: Infer<typeof notifyAbout>
 ) {
   if (!canNotify()) return
+  const delay = about.kind === "message" ? READ_DELAY : 0
   await ctx.scheduler.runAfter(delay, internal.push.deliver, { about })
 }
 

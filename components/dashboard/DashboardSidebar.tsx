@@ -40,12 +40,13 @@ export function DashboardSidebar() {
   const queue = useQuery(api.team.waiting, user?.isTeam ? {} : "skip")
   const waiting = queue ? queue.photos + queue.hangouts + queue.reports + queue.help : 0
   const replies = useQuery(api.help.unread, user?.name ? {} : "skip") ?? 0
-  const hasNews = waiting + replies > 0
+  const news = useQuery(api.news.unread, user?.name && !user.isClosed ? {} : "skip") ?? 0
+  const hasNews = waiting + replies + news > 0
   const links: { icon: LucideIcon; label: string; href: string; count?: number }[] = [
     { icon: User, label: "My profile", href: user ? `/people/${user.userId}` : "/dashboard" },
     { icon: Pencil, label: "Edit profile", href: "/profile" },
     { icon: Sparkles, label: "Premium", href: "/premium" },
-    { icon: Bell, label: "Notifications", href: "/notifications" },
+    { icon: Bell, label: "Notifications", href: "/notifications", count: news },
     { icon: Ban, label: "Blocked people", href: "/blocked" },
     { icon: LifeBuoy, label: "Get help", href: "/help", count: replies },
     { icon: ShieldCheck, label: "Community guidelines", href: "/guidelines" },

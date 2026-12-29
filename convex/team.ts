@@ -4,6 +4,7 @@ import type { Id } from "./_generated/dataModel"
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { fail, findProfile, requireTeam } from "./model/access"
 import * as moderation from "./model/moderation"
+import { addNews } from "./model/news"
 import { notify } from "./model/notify"
 import { goingTo, scheduleClose, scheduleReminder } from "./model/outings"
 import { paymentsFor } from "./model/payments"
@@ -315,6 +316,7 @@ export const approveHangout = mutation({
     const { outing, hostId } = found
     if (outing.startsAt <= Date.now()) fail("The start time has passed")
     await ctx.db.patch("outings", id, { status: "upcoming" })
+    await addNews(ctx, { userId: found.hostId, kind: "approved", outingId: id })
     await notify(ctx, { kind: "outingNews", outingId: id, news: "approved" })
     await scheduleReminder(ctx, outing)
     await log(ctx, me.userId, hostId, `Approved a hangout: ${outing.title}`)
@@ -335,6 +337,7 @@ export const declineHangout = mutation({
     if (found === null) return null
     const { label, message } = OUTING_REASONS.find((item) => item.id === reason)!
     await ctx.db.patch("outings", id, { status: "declined", note: message })
+    await addNews(ctx, { userId: found.hostId, kind: "declined", outingId: id })
     await notify(ctx, { kind: "outingNews", outingId: id, news: "declined" })
     await log(ctx, me.userId, found.hostId, `Turned down a hangout: ${label}`)
     return null
