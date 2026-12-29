@@ -5,6 +5,7 @@ import Link from "next/link"
 import { createContext, useContext, useMemo, useState } from "react"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
+import { LikeOffer, useLikeOffer } from "@/components/notifications/LikeOffer"
 import {
   Popup,
   PopupContent,
@@ -41,19 +42,28 @@ export function ChoiceProvider({ children }: { children: React.ReactNode }) {
   const send = useMutation(api.people.choose)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [isOpen, setIsOpen] = useState(false)
+  const { canOffer, turnOn, remember } = useLikeOffer()
+  const [likedName, setLikedName] = useState("")
+  const [isOffering, setIsOffering] = useState(false)
 
   const choose = useMemo<Choose>(
     () => async (person, choice) => {
       try {
         const roomId = await send({ userId: person.userId, choice })
-        if (roomId === null) return
+        if (roomId === null) {
+          if (choice === "like" && canOffer) {
+            setLikedName(person.name)
+            setIsOffering(true)
+          }
+          return
+        }
         setOutcome({ name: person.name, roomId })
       } catch (error) {
         setOutcome({ error: errorMessage(error) })
       }
       setIsOpen(true)
     },
-    [send]
+    [send, canOffer]
   )
   const match = outcome && "roomId" in outcome ? outcome : null
 
@@ -84,6 +94,15 @@ export function ChoiceProvider({ children }: { children: React.ReactNode }) {
           </PopupFooter>
         </PopupContent>
       </Popup>
+      <LikeOffer
+        name={likedName}
+        isOpen={isOffering && !isOpen} // The news of a match goes first.
+        onClose={() => {
+          setIsOffering(false)
+          remember()
+        }}
+        turnOn={turnOn}
+      />
     </ChoiceContext>
   )
 }

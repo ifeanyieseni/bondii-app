@@ -34,7 +34,7 @@ export function InstallDialog({ isOpen, onClose }: InstallDialogProps) {
         <PopupHeader>
           <PopupTitle>Install Bondii</PopupTitle>
           <PopupDescription>
-            It gets its own icon, opens like any other app, and can tell you about new messages.
+            It gets its own icon, opens like any other app, and can tell you about likes and new messages.
           </PopupDescription>
         </PopupHeader>
         {(!install || error) && (
