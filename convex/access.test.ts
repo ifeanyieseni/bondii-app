@@ -472,6 +472,8 @@ describe("profiles", () => {
     ["an interest that isn't offered", { interests: ["<script>"] }, "Select from the interests"],
     ["a very long name", { fullName: "a".repeat(81) }, "80 characters"],
     ["an unknown gender", { gender: "x" }, "select a gender"],
+    ["nothing they are looking for", { lookingFor: [] }, "Select what you are looking for"],
+    ["something unknown they are looking for", { lookingFor: ["companionship", "x"] }, "Select what you are looking for"],
   ])("refuse %s", async (_case, change, message) => {
     const ada = await signUp("ada@example.com")
     const photoIds = [await addPhoto()]
@@ -501,6 +503,32 @@ describe("profiles", () => {
     expect(seen).toMatchObject({
       occupation: null, interests: [], about: null, availability: [], hangoutIdeas: [], vibe: [],
     })
+  })
+
+  test("keep every answer about what someone is looking for, once", async () => {
+    const ada = await signUp("ada@example.com")
+    await ada.mutation(api.profiles.complete, {
+      ...answers,
+      lookingFor: ["companionship", "group_hangout", "companionship"],
+      photoIds: [await addPhoto()],
+    })
+    const id = await idOf(ada)
+    const both = { lookingFor: ["companionship", "group_hangout"] }
+    expect(await ada.query(api.profiles.mine)).toMatchObject(both)
+    expect(await ada.query(api.people.get, { id })).toMatchObject(both)
+  })
+
+  test("still take one word from an old page, and read it from an old profile", async () => {
+    const ada = await signUp("ada@example.com")
+    await ada.mutation(api.profiles.complete, {
+      ...answers, lookingFor: "companionship", photoIds: [await addPhoto()],
+    })
+    const row = await t.run((ctx) => ctx.db.query("profiles").first())
+    expect(row?.lookingFor).toEqual(["companionship"])
+    await t.run((ctx) => ctx.db.patch(row!._id, { lookingFor: "serious_connection" }))
+    const old = { lookingFor: ["serious_connection"] }
+    expect(await ada.query(api.profiles.mine)).toMatchObject(old)
+    expect(await ada.query(api.people.get, { id: await idOf(ada) })).toMatchObject(old)
   })
 
   test("accept someone on their 18th birthday", async () => {

@@ -60,7 +60,7 @@ export default defineSchema({
     country: v.string(),
     region: v.string(),
     interests: v.array(v.string()), // Empty until they choose some
-    lookingFor: v.string(),
+    lookingFor: v.union(v.array(v.string()), v.string()), // One word only on old profiles, until their next edit
     // Asked for on the edit page, so these are missing until its first save.
     about: v.optional(v.string()),
     availability: v.optional(v.array(v.string())),

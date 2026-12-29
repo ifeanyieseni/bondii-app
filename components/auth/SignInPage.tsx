@@ -1,5 +1,6 @@
 "use client"
 
+import { ChevronLeft } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
@@ -59,6 +60,10 @@ export default function SignInPage({ isReturning }: { isReturning: boolean }) {
           priority
         />
         <div className="absolute inset-0 bg-black/20" />
+        {/* Not the page before this one, because that may be one that sent them here to log in. */}
+        <Button asChild variant="secondary" size="icon-lg" className="absolute left-6 top-safe-6">
+          <Link href="/" aria-label="Go back"><ChevronLeft className="size-6" /></Link>
+        </Button>
       </div>
 
       <div className="flex flex-1 flex-col gap-8 px-6 pt-8 pb-16">

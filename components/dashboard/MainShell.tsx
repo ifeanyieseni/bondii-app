@@ -21,12 +21,9 @@ export function MainShell({ children }: { children: React.ReactNode }) {
       <ChoiceProvider>
         <div className="mx-auto w-full max-w-md">{children}</div>
       </ChoiceProvider>
-      {hasNav && (
-        <>
-          <BottomNav />
-          <InstallPrompt />
-        </>
-      )}
+      {hasNav && <BottomNav />}
+      {/* Only on Home, because it can come up late and mustn't cover a payment or a form. */}
+      {pathname === "/dashboard" && <InstallPrompt />}
     </div>
   )
 }

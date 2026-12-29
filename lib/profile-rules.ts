@@ -20,6 +20,9 @@ export const LOOKING_FOR = [
   { id: "casual_dating", label: "Casual Dating" },
 ] as const
 
+/** People could only choose one until December 2026, so an older answer is a single word. */
+export const allOf = <Answer>(answer: Answer | Answer[]) => (Array.isArray(answer) ? answer : [answer])
+
 export const INTERESTS = [
   "Architecture", "Books & Novel", "Gym & Fitness", "Animal",
   "People & Society", "Writing", "Cooking", "Singing", "Movie",
@@ -96,9 +99,14 @@ const editableAnswers = z.object({
   }),
   region: z.string().trim().min(1, "Tell us your state or region").max(80, "That region is too long"),
   interests: someOf(INTERESTS, "Select from the interests shown"),
-  lookingFor: z.enum(["companionship", "group_hangout", "serious_connection", "casual_dating"], {
-    message: "Select what you are looking for",
-  }),
+  lookingFor: z
+    .array(
+      z.enum(["companionship", "group_hangout", "serious_connection", "casual_dating"], {
+        message: "Select what you are looking for",
+      })
+    )
+    .min(1, "Select what you are looking for")
+    .transform((items) => [...new Set(items)]),
 })
 
 const isRealRegion = ({ country, region }: { country: string; region: string }) =>

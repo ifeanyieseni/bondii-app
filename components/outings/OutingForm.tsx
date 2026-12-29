@@ -12,6 +12,7 @@ import { Controller, useForm, type Control } from "react-hook-form"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { SelectField } from "@/components/form/SelectField"
+import { StateField } from "@/components/form/StateField"
 import { PictureField } from "@/components/outings/PictureField"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
@@ -228,13 +229,7 @@ function Form({ outing, region, isPaid }: FormProps) {
         />
       </div>
 
-      <SelectField
-        control={control}
-        name="region"
-        label="State"
-        placeholder="Choose the state"
-        options={sameName(STATES)}
-      />
+      <StateField control={control} name="region" states={STATES} />
       <Field data-invalid={!!errors.area}>
         <FieldLabel htmlFor="area">Area</FieldLabel>
         <Input {...register("area")} id="area" placeholder="Such as Yaba" aria-invalid={!!errors.area} />

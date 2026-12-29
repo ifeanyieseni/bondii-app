@@ -94,7 +94,7 @@ describe("with Premium", () => {
   test("the extra filters work, and without it they do nothing", async () => {
     const ada = await member("ada@example.com")
     const chess = await member("chess@example.com", {
-      fullName: "Chess Fan", interests: ["Chess"], lookingFor: "serious_connection",
+      fullName: "Chess Fan", interests: ["Chess"], lookingFor: ["group_hangout", "serious_connection"],
     })
     await member("cook@example.com", { fullName: "Cook Fan", interests: ["Cooking"] })
     const chessId = await idOf(chess)
@@ -106,7 +106,7 @@ describe("with Premium", () => {
       (await ada.query(api.people.list, { paginationOpts: FIRST_PAGE, ...filter })).page
         .map(({ name }) => name)
         .sort()
-    const filters = [{ interest: "Chess" }, { lookingFor: "serious_connection" }, { free: "Saturdays" }]
+    const filters = [{ interest: "Chess" }, { lookingFor: "serious_connection" }, { lookingFor: "group_hangout" }, { free: "Saturdays" }]
     for (const filter of filters) expect(await names(filter)).toEqual(["Chess", "Cook"])
     await buy(ada)
     for (const filter of filters) expect(await names(filter)).toEqual(["Chess"])

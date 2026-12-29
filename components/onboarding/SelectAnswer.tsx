@@ -12,7 +12,7 @@ import type { ProfileInput, ProfileValues } from "@/lib/profile-rules"
 
 interface SelectAnswerProps {
   control: Control<ProfileInput, unknown, ProfileValues>
-  name: "gender" | "country" | "region"
+  name: "gender" | "country"
   label: string
   placeholder: string
   options: readonly { id: string; label: string }[]

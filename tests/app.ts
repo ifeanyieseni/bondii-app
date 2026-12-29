@@ -25,7 +25,7 @@ export const answers = {
   country: "Nigeria",
   region: "Lagos",
   interests: ["Cooking", "Cooking", "Chess"],
-  lookingFor: "companionship",
+  lookingFor: ["companionship"],
 }
 function setup() {
   const t = convexTest(schema, modules)

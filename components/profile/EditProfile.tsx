@@ -10,6 +10,7 @@ import { api } from "@/convex/_generated/api"
 import { PauseAccount } from "@/components/account/PauseAccount"
 import { ShowOnline } from "@/components/account/ShowOnline"
 import { SelectField } from "@/components/form/SelectField"
+import { StateField } from "@/components/form/StateField"
 import { DeleteAccount } from "@/components/profile/DeleteAccount"
 import { ChipPicker } from "@/components/profile/ChipPicker"
 import { PhotoManager } from "@/components/profile/PhotoManager"
@@ -37,6 +38,7 @@ import { useMemberQuery } from "@/lib/use-member-query"
 
 /** Answers where you choose as many as you like. */
 const CHIP_FIELDS = [
+  { name: "lookingFor", label: "Looking for", options: LOOKING_FOR },
   { name: "interests", label: "Interests", options: INTERESTS },
   { name: "availability", label: "When you're usually free", options: AVAILABILITY },
   { name: "hangoutIdeas", label: "Hangout ideas", options: HANGOUT_IDEAS },
@@ -169,13 +171,7 @@ function ProfileForm({ profile }: { profile: MyProfile }) {
       />
 
       {states ? (
-        <SelectField
-          control={control}
-          name="region"
-          label="State"
-          placeholder="Select your state"
-          options={states.map((name) => ({ id: name, label: name }))}
-        />
+        <StateField control={control} name="region" states={states} />
       ) : (
         <Field data-invalid={!!errors.region}>
           <FieldLabel htmlFor="region">State or region</FieldLabel>
@@ -188,8 +184,6 @@ function ProfileForm({ profile }: { profile: MyProfile }) {
           <FieldError errors={[errors.region]} />
         </Field>
       )}
-
-      <SelectField control={control} name="lookingFor" label="Looking for" options={LOOKING_FOR} />
 
       {CHIP_FIELDS.map(({ name, label, options }) => (
         <Controller

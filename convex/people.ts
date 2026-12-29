@@ -10,6 +10,7 @@ import { findChoice, findOpen, likeEachOther, personCard, toCard } from "./model
 import { premiumUntil } from "./model/premium"
 import { findDirectRoom, openDirectRoom } from "./model/rooms"
 import { ageOn, inCommon } from "../lib/people"
+import { allOf } from "../lib/profile-rules"
 
 /**
  * Members to meet: your state first, then your country, then everyone else, and the
@@ -40,7 +41,7 @@ export const list = query({
       if (profile.userId === me.userId) continue
       if (profile.photoIds.length === 0) continue // No approved photo yet
       if (gender !== undefined && profile.gender !== gender) continue
-      if (lookingFor !== undefined && profile.lookingFor !== lookingFor) continue
+      if (lookingFor !== undefined && !allOf(profile.lookingFor).includes(lookingFor)) continue
       if (interest !== undefined && !profile.interests.includes(interest)) continue
       if (free !== undefined && !profile.availability?.includes(free)) continue
       const age = ageOn(profile.birthDate, Date.now())
@@ -59,7 +60,7 @@ export const list = query({
 
 const personDetails = personCard.extend({
   occupation: v.union(v.string(), v.null()),
-  lookingFor: v.string(),
+  lookingFor: v.array(v.string()),
   about: v.union(v.string(), v.null()),
   availability: v.array(v.string()),
   hangoutIdeas: v.array(v.string()),
@@ -87,7 +88,7 @@ export const get = query({
     return {
       ...(await toCard(ctx, profile)),
       occupation: profile.occupation ?? null,
-      lookingFor: profile.lookingFor,
+      lookingFor: allOf(profile.lookingFor),
       about: profile.about ?? null,
       availability: profile.availability ?? [],
       hangoutIdeas: profile.hangoutIdeas ?? [],

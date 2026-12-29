@@ -29,7 +29,7 @@ export function MatchStep({ form, photo, onPhoto, isSaving }: MatchStepProps) {
 
   return (
     <>
-      <StepHeading title="What are you looking for?" />
+      <StepHeading title="What are you looking for?" description="Choose as many as you like" />
 
       <Controller
         control={form.control}
@@ -37,7 +37,7 @@ export function MatchStep({ form, photo, onPhoto, isSaving }: MatchStepProps) {
         render={({ field, fieldState }) => (
           <Field data-invalid={fieldState.invalid}>
             <ToggleGroup
-              type="single"
+              type="multiple"
               variant="outline"
               size="lg"
               spacing={2}
@@ -45,8 +45,7 @@ export function MatchStep({ form, photo, onPhoto, isSaving }: MatchStepProps) {
               aria-label="What you are looking for"
               disabled={isSaving}
               value={field.value}
-              // Tapping the same one again sends "", which would leave nothing chosen.
-              onValueChange={(match) => match && field.onChange(match)}
+              onValueChange={field.onChange}
               className="w-full"
             >
               {LOOKING_FOR.map((option) => {
@@ -63,7 +62,7 @@ export function MatchStep({ form, photo, onPhoto, isSaving }: MatchStepProps) {
                 )
               })}
             </ToggleGroup>
-            <FieldError errors={[fieldState.error]} />
+            <FieldError errors={[fieldState.error].flat()} />
           </Field>
         )}
       />

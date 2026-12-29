@@ -4,13 +4,14 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 interface ChipPickerProps {
   label: string
-  options: string[]
+  options: readonly (string | { id: string; label: string })[]
   selected: string[]
   onChange: (selected: string[]) => void
 }
 
 /** Choose any number of short answers. */
 export function ChipPicker({ label, options, selected, onChange }: ChipPickerProps) {
+  const choices = options.map((item) => (typeof item === "string" ? { id: item, label: item } : item))
   return (
     <ToggleGroup
       type="multiple"
@@ -22,13 +23,13 @@ export function ChipPicker({ label, options, selected, onChange }: ChipPickerPro
       onValueChange={onChange}
       className="w-full flex-wrap"
     >
-      {options.map((option) => (
+      {choices.map(({ id, label }) => (
         <ToggleGroupItem
-          key={option}
-          value={option}
+          key={id}
+          value={id}
           className="border-brand-gold/50 data-[state=on]:border-brand-gold data-[state=on]:bg-brand-gold data-[state=on]:text-black"
         >
-          {option}
+          {label}
         </ToggleGroupItem>
       ))}
     </ToggleGroup>

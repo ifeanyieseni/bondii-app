@@ -6,6 +6,7 @@ import { refuseSexualWords } from "./model/moderation"
 import { allPhotoIds, claimPhoto, deletePhoto } from "./model/photos"
 import { ACCOUNT_CLOSED } from "../lib/account"
 import {
+  allOf,
   MAX_PHOTOS,
   profileEditRules,
   profileRules,
@@ -18,7 +19,7 @@ const editableAnswers = {
   country: v.string(),
   region: v.string(),
   interests: v.array(v.string()),
-  lookingFor: v.string(),
+  lookingFor: v.array(v.string()),
 }
 const editPageAnswers = {
   about: v.optional(v.string()),
@@ -26,8 +27,12 @@ const editPageAnswers = {
   hangoutIdeas: v.array(v.string()),
   vibe: v.array(v.string()),
 }
-// Pages opened before the phone number was dropped still send one. It is not kept.
-const sentAnswers = { ...editableAnswers, phoneNumber: v.optional(v.string()) }
+// Pages opened before a change still send a phone number, which is not kept, and one word for lookingFor.
+const sentAnswers = {
+  ...editableAnswers,
+  lookingFor: v.union(v.array(v.string()), v.string()),
+  phoneNumber: v.optional(v.string()),
+}
 
 const refuseExplicit = (profile: {
   fullName: string
@@ -64,7 +69,11 @@ export const complete = mutation({
     // A double tap sends this twice. The first one already saved everything.
     if ((await findProfile(ctx, userId)) !== null) return null
 
-    const checked = profileRules.safeParse({ ...answers, interests: answers.interests ?? [] })
+    const checked = profileRules.safeParse({
+      ...answers,
+      interests: answers.interests ?? [],
+      lookingFor: allOf(answers.lookingFor),
+    })
     if (!checked.success) fail(checked.error.issues[0].message)
     const profile = checked.data
     refuseExplicit(profile)
@@ -109,7 +118,7 @@ export const mine = query({
       country: me.country,
       region: me.region,
       interests: me.interests,
-      lookingFor: me.lookingFor,
+      lookingFor: allOf(me.lookingFor),
       about: me.about,
       availability: me.availability ?? [],
       hangoutIdeas: me.hangoutIdeas ?? [],
@@ -134,7 +143,7 @@ export const update = mutation({
   handler: async (ctx, answers) => {
     const me = await requireMember(ctx)
     await limitTo(ctx, "editProfile", me.userId)
-    const checked = profileEditRules.safeParse(answers)
+    const checked = profileEditRules.safeParse({ ...answers, lookingFor: allOf(answers.lookingFor) })
     if (!checked.success) fail(checked.error.issues[0].message)
     const profile = checked.data
     refuseExplicit(profile)

@@ -62,7 +62,9 @@ export function PersonDetails({ id }: { id: string }) {
     )
   }
 
-  const lookingFor = LOOKING_FOR.find((item) => item.id === person.lookingFor)?.label
+  const lookingFor = LOOKING_FOR.filter(({ id }) => person.lookingFor.includes(id))
+    .map(({ label }) => label)
+    .join(", ")
   const shared = person.isMe ? null : formatInCommon(inCommon(person.interests, myInterests).length)
   const lists = [
     { title: "Interests", items: person.interests },

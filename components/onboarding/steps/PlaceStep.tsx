@@ -1,11 +1,12 @@
 "use client"
 
 import { useWatch, type UseFormReturn } from "react-hook-form"
+import { StateField } from "@/components/form/StateField"
 import { SelectAnswer } from "@/components/onboarding/SelectAnswer"
 import { StepHeading } from "@/components/onboarding/StepHeading"
 import { Field, FieldContent, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { formInputClassName, formLabelClassName } from "@/lib/form-styles"
+import { formComboboxClassName, formInputClassName, formLabelClassName } from "@/lib/form-styles"
 import { COUNTRIES, STATES_BY_COUNTRY } from "@/lib/locations"
 import type { ProfileInput, ProfileValues } from "@/lib/profile-rules"
 
@@ -34,12 +35,12 @@ export function PlaceStep({ form }: PlaceStepProps) {
           onChanged={() => setValue("region", "")}
         />
         {states ? (
-          <SelectAnswer
+          <StateField
             control={control}
             name="region"
-            label="State"
-            placeholder="Select your state"
-            options={toOptions(states)}
+            states={states}
+            labelClassName={formLabelClassName}
+            className={formComboboxClassName}
           />
         ) : (
           <Field data-invalid={!!errors.region}>

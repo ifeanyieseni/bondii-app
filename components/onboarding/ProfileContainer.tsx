@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
+import { LeaveSignUp } from "@/components/onboarding/LeaveSignUp"
 import { SignUpLayout } from "@/components/onboarding/SignUpLayout"
 import { AboutStep } from "@/components/onboarding/steps/AboutStep"
 import { MatchStep } from "@/components/onboarding/steps/MatchStep"
@@ -60,11 +61,12 @@ function ProfileSteps({ userId }: { userId: string }) {
   // when you leave it and would lose what was typed.
   const form = useForm<ProfileInput, unknown, ProfileValues>({
     resolver: zodResolver(profileRules),
-    defaultValues: { fullName: "", birthDate: "", country: "Nigeria", region: "", interests: [], ...draft.answers },
+    defaultValues: { fullName: "", birthDate: "", country: "Nigeria", region: "", interests: [], lookingFor: [], ...draft.answers },
   })
   const answers = useWatch({ control: form.control })
   const [photo, setPhoto] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const [isLeaving, setIsLeaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   // The photo already sent, so trying again doesn't send it twice.
   const uploaded = useRef<{ source: string; id: Id<"_storage"> } | null>(null)
@@ -116,6 +118,10 @@ function ProfileSteps({ userId }: { userId: string }) {
     goNext()
   }
   const goBack = () => {
+    if (stepIndex === 0) {
+      setIsLeaving(true)
+      return
+    }
     setStepMotion(stepBackClassName)
     setStepIndex(stepIndex - 1)
   }
@@ -124,8 +130,9 @@ function ProfileSteps({ userId }: { userId: string }) {
     <SignUpLayout
       currentStep={ACCOUNT_STEP_COUNT + stepIndex + 1}
       totalSteps={TOTAL_STEPS}
-      onBack={stepIndex === 0 || isSaving ? undefined : goBack}
+      onBack={isSaving ? undefined : goBack}
     >
+      <LeaveSignUp isOpen={isLeaving} onOpenChange={setIsLeaving} />
       <form
         key={step}
         noValidate
@@ -144,7 +151,7 @@ function ProfileSteps({ userId }: { userId: string }) {
             variant="brand"
             size="xl"
             className="w-full"
-            disabled={isSaving || (isLast && (photo === null || !answers.lookingFor))}
+            disabled={isSaving || (isLast && (photo === null || !answers.lookingFor?.length))}
           >
             {isSaving ? "Saving your profile…" : isLast ? "Finish" : "Continue"}
           </Button>

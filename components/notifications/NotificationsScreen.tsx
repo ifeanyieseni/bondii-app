@@ -16,6 +16,7 @@ export function NotificationsScreen() {
     <Tabs value={tab} onValueChange={setTab} className="gap-0">
       <DashboardHeader
         title="Notifications"
+        hasBack
         tabs={
           <TabsList>
             <HeaderTab value="news"><Bell aria-hidden />News</HeaderTab>

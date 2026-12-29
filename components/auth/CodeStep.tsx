@@ -77,11 +77,17 @@ export function CodeStep({ email, description, Check, onResend, onConfirmed }: C
           readOnly={isChecking}
           autoFocus
           aria-invalid={!!error}
-          containerClassName="justify-center"
+          containerClassName="w-full justify-center"
         >
-          <InputOTPGroup>
+          <InputOTPGroup className="w-full max-w-sm">
             {Array.from({ length: LENGTH }, (_, index) => (
-              <InputOTPSlot key={index} index={index} aria-invalid={!!error} />
+              // As tall as the other sign-up fields, and as wide as the phone allows.
+              <InputOTPSlot
+                key={index}
+                index={index}
+                aria-invalid={!!error}
+                className="h-14 w-auto flex-1 text-2xl font-medium tabular-nums"
+              />
             ))}
           </InputOTPGroup>
         </InputOTP>

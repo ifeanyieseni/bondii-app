@@ -1,4 +1,4 @@
-import { EllipsisVertical, House, Share, SquarePlus, type LucideIcon } from "lucide-react"
+import { EllipsisVertical, Globe, House, Share, SquarePlus, type LucideIcon } from "lucide-react"
 
 const IPHONE_STEPS: [LucideIcon, string][] = [
   [Share, "In Safari, tap Share. It may be under the three dots."],
@@ -8,6 +8,7 @@ const IPHONE_STEPS: [LucideIcon, string][] = [
 const OTHER_STEPS: [LucideIcon, string][] = [
   [EllipsisVertical, "Open your browser's menu."],
   [SquarePlus, "Tap Install app or Add to Home screen."],
+  [Globe, "Can't find it? Open bondii.bond in Chrome and try there."],
 ]
 
 /** For phones that don't let a website ask. */

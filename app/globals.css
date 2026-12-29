@@ -137,6 +137,9 @@
 @utility pb-safe-* {
   padding-bottom: max(--spacing(--value(integer)), env(safe-area-inset-bottom));
 }
+@utility top-safe-* {
+  top: max(--spacing(--value(integer)), env(safe-area-inset-top));
+}
 @utility bottom-safe-* {
   bottom: max(--spacing(--value(integer)), env(safe-area-inset-bottom));
 }
