@@ -26,7 +26,7 @@ export function NotificationPrompt() {
         <CardTitle>Know when someone writes</CardTitle>
         <CardDescription>
           {state === "off"
-            ? "Get a notification when you have a new message."
+            ? "Get a notification for new messages, likes and matches."
             : "Add Bondii to your home screen to get notifications."}
         </CardDescription>
       </CardHeader>

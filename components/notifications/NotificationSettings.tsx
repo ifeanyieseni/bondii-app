@@ -11,8 +11,8 @@ import { usePush, type PushState } from "@/lib/push"
 import { useBusy } from "@/lib/use-busy"
 
 const TEXT: Record<Exclude<PushState, "loading">, string> = {
-  on: "On for this device. You hear about private messages, the first new one in a group, and news about your hangouts.",
-  off: "Off for this device. Turn them on to hear about messages and hangouts when Bondii is closed.",
+  on: "On for this device. You hear about private messages, the first new one in a group, likes, matches, and news about your hangouts.",
+  off: "Off for this device. Turn them on to hear about messages, likes and hangouts when Bondii is closed.",
   blocked:
     "Blocked for this device. Allow notifications for Bondii in your phone or browser settings, then come back here.",
   install: "An iPhone only allows notifications for apps on the home screen. Add Bondii first.",
@@ -40,7 +40,7 @@ export function NotificationSettings() {
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3">
         <div className="flex flex-col gap-0.5">
-          <h2 className="text-sm font-semibold">Messages and hangouts</h2>
+          <h2 className="text-sm font-semibold">Messages, likes and hangouts</h2>
           <p role="status" className="text-sm text-muted-foreground">{TEXT[state]}</p>
         </div>
         {state === "off" && (

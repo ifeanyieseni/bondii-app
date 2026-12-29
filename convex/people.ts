@@ -5,6 +5,7 @@ import { fail, requireMember, requireNotPaused } from "./model/access"
 import { limitTo } from "./model/limits"
 import { pageOfNearest } from "./model/nearby"
 import { addNews } from "./model/news"
+import { notify } from "./model/notify"
 import { findChoice, findOpen, likeEachOther, personCard, toCard } from "./model/people"
 import { premiumUntil } from "./model/premium"
 import { findDirectRoom, openDirectRoom } from "./model/rooms"
@@ -163,10 +164,14 @@ export const choose = mutation({
     } else if (existing.choice !== choice) {
       await ctx.db.patch("choices", existing._id, { choice })
     }
+    const isMatch = await likeEachOther(ctx, me.userId, userId)
     if (choice === "like" && existing?.choice !== "like") {
-      await addNews(ctx, { userId, kind: "like", aboutId: me.userId })
+      // A match is worth telling even when they already heard about an earlier like.
+      const isFirstMatch = isMatch && (await findDirectRoom(ctx, me.userId, userId)) === null
+      const newsId = await addNews(ctx, { userId, kind: "like", aboutId: me.userId }, isFirstMatch)
+      if (newsId !== null) await notify(ctx, { kind: "like", newsId })
     }
-    if (!(await likeEachOther(ctx, me.userId, userId))) return null
+    if (!isMatch) return null
     return await openDirectRoom(ctx, me.userId, userId)
   },
 })

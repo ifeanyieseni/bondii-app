@@ -33,6 +33,7 @@ async function pair() {
   const [adaId, benId] = [await idOf(ada), await idOf(ben)]
   await ada.mutation(api.people.choose, { userId: benId, choice: "like" })
   const roomId = (await ben.mutation(api.people.choose, { userId: adaId, choice: "like" }))!
+  await settle() // The likes
   return { ada, ben, adaId, benId, roomId }
 }
 
@@ -40,6 +41,79 @@ beforeEach(() => {
   sendNotification.mockReset().mockResolvedValue({})
   vi.stubEnv("VAPID_PUBLIC_KEY", "public")
   vi.stubEnv("VAPID_PRIVATE_KEY", "private")
+})
+
+describe("a like", () => {
+  async function strangers() {
+    const ada = await member("ada@example.com", { fullName: "Ada Obi" })
+    const ben = await member("ben@example.com", { fullName: "Ben Eze", gender: "male" })
+    const [adaId, benId] = [await idOf(ada), await idOf(ben)]
+    await turnOn(ada, "ada")
+    await turnOn(ben, "ben")
+    await sent()
+    const choose = (choice: "like" | "pass" | "none") => ({
+      ada: () => ada.mutation(api.people.choose, { userId: benId, choice }),
+      ben: () => ben.mutation(api.people.choose, { userId: adaId, choice }),
+    })
+    return { ada, ben, adaId, benId, choose }
+  }
+
+  test("is told once, and then the match to whoever liked first", async () => {
+    const { adaId, choose } = await strangers()
+    await choose("like").ada()
+    await settle()
+    expect(JSON.parse(sendNotification.mock.calls[0][1])).toMatchObject({ url: `/people/${adaId}` })
+    expect(await sent()).toEqual(["ben: Ada likes you | See their profile"])
+    for (const choice of ["none", "like", "pass", "like"] as const) await choose(choice).ada()
+    expect(await sent()).toEqual([])
+
+    const roomId = await choose("like").ben()
+    await settle()
+    expect(JSON.parse(sendNotification.mock.calls[0][1])).toMatchObject({ url: `/chats/${roomId}` })
+    expect(await sent()).toEqual(["ada: You and Ben like each other | You can chat now"])
+    for (const choice of ["none", "like"] as const) await choose(choice).ben()
+    expect(await sent()).toEqual([])
+  })
+
+  test("that became a match later is still told", async () => {
+    const { ben, choose } = await strangers()
+    await choose("like").ada()
+    await choose("none").ada()
+    await choose("like").ben()
+    expect(await sent()).toEqual(["ada: Ben likes you | See their profile"])
+    await ben.mutation(api.news.markRead)
+    await choose("like").ada()
+    expect(await sent()).toEqual(["ben: You and Ada like each other | You can chat now"])
+    expect(await ben.query(api.news.unread)).toBe(1)
+  })
+
+  test("stays quiet when it was seen, taken back, answered with a pass, or blocked", async () => {
+    const { ada, ben, adaId, benId, choose } = await strangers()
+    const again = async (before: () => Promise<unknown>) => {
+      await t.run(async (ctx) => {
+        for (const { _id } of await ctx.db.query("news").collect()) await ctx.db.delete(_id)
+      })
+      await choose("none").ada()
+      await choose("none").ben()
+      await choose("like").ada()
+      await before()
+      return await sent()
+    }
+    expect(await again(async () => {})).toHaveLength(1)
+    expect(await again(() => ben.mutation(api.news.markRead))).toEqual([])
+    expect(await again(choose("none").ada)).toEqual([])
+    expect(await again(choose("pass").ben)).toEqual([])
+    expect(await again(() => ada.mutation(api.accounts.setPaused, { isPaused: true }))).toEqual([])
+    await ada.mutation(api.accounts.setPaused, { isPaused: false })
+    expect(await again(() => ben.mutation(api.safety.block, { userId: adaId }))).toEqual([])
+    await expect(ada.mutation(api.people.choose, { userId: benId, choice: "like" })).rejects.toThrow("isn't available")
+  })
+
+  test("a pass is never told", async () => {
+    const { choose } = await strangers()
+    await choose("pass").ada()
+    expect(await sent()).toEqual([])
+  })
 })
 
 describe("a private message", () => {

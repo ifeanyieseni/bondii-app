@@ -3,6 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel"
 import { env, internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server"
 import { fail, findProfile, isTeam, requireMember } from "./model/access"
 import { limitTo } from "./model/limits"
+import { findLike } from "./model/news"
 import { canNotify, devicesOf, notify, notifyAbout } from "./model/notify"
 import { findVisible } from "./model/people"
 import { findOutingOf } from "./model/rooms"
@@ -123,6 +124,19 @@ export const batch = internalQuery({
 
     if (about.kind === "outingNews" || about.kind === "outingJoined") {
       return await tellAboutOuting(ctx, about, cursor)
+    }
+
+    if (about.kind === "like") {
+      const news = await ctx.db.get("news", about.newsId)
+      if (!news?.isUnread || !news.aboutId) return null
+      const reader = await findProfile(ctx, news.userId)
+      const like = await findLike(ctx, news.userId, news.aboutId)
+      if (reader === null || reader.closed || like === null) return null
+      const name = firstName(like.profile.fullName)
+      const text = like.roomId
+        ? { title: `You and ${name} like each other`, body: "You can chat now", url: `/chats/${like.roomId}` }
+        : { title: `${name} likes you`, body: "See their profile", url: `/people/${news.aboutId}` }
+      return await tell(ctx, { ...text, tag: `like-${news.aboutId}` }, [news.userId], null)
     }
 
     if (about.kind === "helpReply") {

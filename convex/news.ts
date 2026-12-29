@@ -3,12 +3,12 @@ import { v, type Infer } from "convex/values"
 import type { Doc, Id } from "./_generated/dataModel"
 import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server"
 import { requireMember } from "./model/access"
-import { tellGoing } from "./model/news"
+import { findLike, tellGoing } from "./model/news"
 import { notify } from "./model/notify"
 import { findMyOuting } from "./model/outings"
-import { findChoice, findOpen, findVisible } from "./model/people"
+import { findVisible } from "./model/people"
 import { mainPhotoUrl } from "./model/photos"
-import { findDirectRoom, findMembership } from "./model/rooms"
+import { findMembership } from "./model/rooms"
 import { newsKind } from "./schema"
 import { firstName } from "../lib/people"
 
@@ -65,12 +65,8 @@ async function toItem(
   const item = { _id, at, isUnread, kind, person: null, roomId: null, outing: null }
 
   if (kind === "like") {
-    if (aboutId === undefined || (await findChoice(ctx, aboutId, myId))?.choice !== "like") return null
-    const answer = (await findChoice(ctx, myId, aboutId))?.choice
-    const profile = answer === "pass" ? null : await findOpen(ctx, myId, aboutId)
-    if (profile === null) return null
-    const room = answer === "like" ? await findDirectRoom(ctx, myId, aboutId) : null
-    return { ...item, person: await toPerson(ctx, profile), roomId: room?._id ?? null }
+    const like = aboutId ? await findLike(ctx, myId, aboutId) : null
+    return like && { ...item, person: await toPerson(ctx, like.profile), roomId: like.roomId }
   }
 
   const mine = outingId ? await findMyOuting(ctx, myId, outingId) : null

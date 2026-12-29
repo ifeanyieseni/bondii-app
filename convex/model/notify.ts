@@ -32,13 +32,17 @@ export const notifyAbout = v.union(
     outingId: v.id("outings"),
     userId: v.id("users"),
   }),
+  v.object({ kind: v.literal("like"), newsId: v.id("news") }), // For whoever is liked
   v.object({ kind: v.literal("test"), deviceId: v.id("pushDevices") })
 )
 
 /** Both keys are needed. Without them, the app doesn't offer notifications. */
 export const canNotify = () => !!env.VAPID_PUBLIC_KEY && !!env.VAPID_PRIVATE_KEY
 
-/** Long enough for a chat that is open on screen to mark the message as read. */
+/**
+ * Long enough for a page that is open on screen to mark it as read. A like someone
+ * takes back at once is never sent either.
+ */
 const READ_DELAY = 3000
 
 export async function notify(
@@ -46,7 +50,7 @@ export async function notify(
   about: Infer<typeof notifyAbout>
 ) {
   if (!canNotify()) return
-  const delay = about.kind === "message" ? READ_DELAY : 0
+  const delay = about.kind === "message" || about.kind === "like" ? READ_DELAY : 0
   await ctx.scheduler.runAfter(delay, internal.push.deliver, { about })
 }
 
