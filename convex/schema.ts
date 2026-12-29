@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server"
 import { v } from "convex/values"
+import { giftId } from "./model/gifts"
 
 const lastMessage = v.object({
   messageId: v.id("messages"),
@@ -138,6 +139,17 @@ export default defineSchema({
     endsAt: v.number(),
   }).index("by_user_and_end", ["userId", "endsAt"]),
 
+  // One row each time someone pays for a gift. Kept for the accounts, like payments, also
+  // when the message that shows it is gone.
+  gifts: defineTable({
+    fromId: v.id("users"),
+    toId: v.id("users"),
+    gift: giftId, // See lib/gifts.ts
+    amountKobo: v.number(),
+    provider: v.literal("test"), // No real money moved
+    key: v.string(), // So one gift is never paid for twice
+  }).index("by_from_and_key", ["fromId", "key"]),
+
   // One person's answer about another. Two likes open a chat between them.
   choices: defineTable({
     fromId: v.id("users"),
@@ -190,6 +202,7 @@ export default defineSchema({
     body: v.string(),
     questionId: v.optional(v.string()), // Shows as a question from the game. See lib/game.ts
     voice: v.optional(voice), // A recording, only in a one-to-one chat
+    gift: v.optional(giftId), // Shows as a gift, only in a one-to-one chat
     removed: v.optional(v.boolean()), // Taken down by the Bondii team
   })
     .index("by_room", ["roomId"])

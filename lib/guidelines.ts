@@ -1,4 +1,4 @@
-export const GUIDELINES_UPDATED = "28 December 2026"
+export const GUIDELINES_UPDATED = "29 December 2026"
 
 export const GUIDELINES = [
   {
@@ -45,7 +45,7 @@ export const GUIDELINES = [
   {
     title: "No scams or selling",
     points: [
-      "Don't ask people you meet here for money, airtime, gift cards, bank details or one-time codes.",
+      "Don't ask people you meet here for money, gifts, airtime, gift cards, bank details or one-time codes.",
       "Don't collect donations, offerings or seeds, and don't charge for prayer or prophecy.",
       "No investment offers, adverts, spam or links that trick people.",
     ],

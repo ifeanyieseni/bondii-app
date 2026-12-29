@@ -126,7 +126,7 @@ export function ChatRoom({ id }: { id: string }) {
         <MessageComposer
           roomId={room.roomId}
           name={room.name}
-          hasVoice={room.kind === "direct"}
+          isPrivate={room.kind === "direct"}
           voiceOpensAt={room.numbersOpenAt}
         />
       ) : (

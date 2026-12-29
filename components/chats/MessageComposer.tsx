@@ -12,6 +12,7 @@ import type { Id } from "@/convex/_generated/dataModel"
 import { EmojiPicker } from "@/components/chats/EmojiPicker"
 import { SENDING } from "@/components/chats/MessageList"
 import { VoiceRecorder } from "@/components/chats/VoiceRecorder"
+import { SendGift } from "@/components/gifts/SendGift"
 import { FieldError } from "@/components/ui/field"
 import {
   InputGroup,
@@ -41,6 +42,7 @@ const showAtOnce: OptimisticUpdate<FunctionArgs<Send>> = (store, { roomId, body 
       sentAt: Date.now(), // Runs when a message is sent, not while drawing the page.
       isMine: true,
       voice: null,
+      gift: null,
       card: null,
       author: { userId: me.userId, name: firstName(me.name), photoUrl: me.photoUrl },
     },
@@ -52,13 +54,13 @@ const isTouch = () => window.matchMedia("(pointer: coarse)").matches
 interface MessageComposerProps {
   roomId: Id<"rooms">
   name: string
-  /** Voice notes are for private chats only. */
-  hasVoice: boolean
-  /** When they open in this chat. Null once they are. */
+  /** Voice notes and gifts are for private chats only. */
+  isPrivate: boolean
+  /** When voice notes open in this chat. Null once they are. */
   voiceOpensAt: number | null
 }
 
-export function MessageComposer({ roomId, name, hasVoice, voiceOpensAt }: MessageComposerProps) {
+export function MessageComposer({ roomId, name, isPrivate, voiceOpensAt }: MessageComposerProps) {
   const router = useRouter()
   useMemberQuery(api.users.me, {}) // Keeps your name and photo loaded for showAtOnce.
   const send = useMutation(api.chats.send).withOptimisticUpdate(showAtOnce)
@@ -152,10 +154,13 @@ export function MessageComposer({ roomId, name, hasVoice, voiceOpensAt }: Messag
           />
         </InputGroupAddon>
         <InputGroupAddon align="inline-end">
-          {hasVoice && !body.trim() ? (
-            <InputGroupButton size="icon-sm" aria-label="Record a voice note" onClick={handleRecord}>
-              <Mic />
-            </InputGroupButton>
+          {isPrivate && !body.trim() ? (
+            <>
+              <SendGift roomId={roomId} name={name} />
+              <InputGroupButton size="icon-sm" aria-label="Record a voice note" onClick={handleRecord}>
+                <Mic />
+              </InputGroupButton>
+            </>
           ) : (
             <InputGroupButton
               type="submit"

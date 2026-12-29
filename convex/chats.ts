@@ -4,6 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, query, type QueryCtx } from "./_generated/server"
 import { fail, requireMember } from "./model/access"
 import { chatCard, chatCardFor } from "./model/game"
+import { giftId } from "./model/gifts"
 import { limitTo } from "./model/limits"
 import { postMessage } from "./model/messages"
 import { closeForWords, numbersOpenAt, refusePhoneNumber } from "./model/moderation"
@@ -139,6 +140,7 @@ export const messages = query({
       sentAt: v.number(),
       isMine: v.boolean(),
       voice: v.union(v.null(), v.object({ url: v.union(v.string(), v.null()), seconds: v.number() })),
+      gift: v.union(giftId, v.null()),
       card: v.union(chatCard, v.null()), // Set when the message is a question from the game
       author: v.object({
         userId: v.id("users"),
@@ -182,6 +184,7 @@ export const messages = query({
         voice: message.voice
           ? { url: await ctx.storage.getUrl(message.voice.storageId), seconds: message.voice.seconds }
           : null,
+        gift: message.gift ?? null,
         card: await chatCardFor(ctx, message, me.userId),
         author,
       }))

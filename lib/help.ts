@@ -49,6 +49,11 @@ export const HELP_QUESTIONS = [
       "More filters, a second look at people you passed on, and 10% off paid hangouts. You pay once for 30 or 90 days, and it never renews by itself. Meeting people, seeing who likes you, chatting and safety stay free. Other members can't see that you have it. Payments are a test for now.",
   },
   {
+    question: "How do gifts work?",
+    answer:
+      "In a private chat, tap the gift next to the message box. The other person gets a picture in the chat. Nothing is delivered, it can't be turned into money, and you can't get your money back. A gift never means someone owes you anything. If someone keeps asking you for gifts, report them. Payments are a test for now.",
+  },
+  {
     question: "Can I take a break without deleting my account?",
     answer:
       "Yes. Go to Edit profile and choose Pause my account. New people can't find you, and your chats stay. You can come back whenever you want.",

@@ -8,6 +8,7 @@ import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { VoiceNote } from "@/components/chats/VoiceNote"
 import { ChatQuestion } from "@/components/game/ChatQuestion"
+import { ChatGift } from "@/components/gifts/ChatGift"
 import { PersonMenu } from "@/components/people/PersonMenu"
 import { PersonAvatar } from "@/components/people/PersonPhoto"
 import { Button } from "@/components/ui/button"
@@ -119,6 +120,7 @@ export function MessageList({ roomId, other, onAnswer }: MessageListProps) {
                 ) : (
                   <MessageRow
                     message={message}
+                    name={other?.name}
                     showAuthor={
                       isCommunity &&
                       !message.isMine &&
@@ -138,11 +140,13 @@ export function MessageList({ roomId, other, onAnswer }: MessageListProps) {
 
 interface MessageRowProps {
   message: Message
+  /** The person you are chatting with. Not set in a community. */
+  name?: string
   showAuthor: boolean
   isCommunity: boolean
 }
 
-function MessageRow({ message, showAuthor, isCommunity }: MessageRowProps) {
+function MessageRow({ message, name, showAuthor, isCommunity }: MessageRowProps) {
   const { author, isMine } = message
   return (
     <li className={cn("flex gap-2", isMine && "justify-end")}>
@@ -160,15 +164,19 @@ function MessageRow({ message, showAuthor, isCommunity }: MessageRowProps) {
             {author.name}
           </Link>
         )}
-        <div
-          className={cn(
-            "max-w-full rounded-2xl px-4 py-2 text-sm break-words whitespace-pre-wrap",
-            isMine ? "rounded-br-sm bg-brand-orange text-black" : "rounded-bl-sm bg-muted"
-          )}
-        >
-          <span className="sr-only">{isMine ? "You: " : `${author.name}: `}</span>
-          {message.voice ? <VoiceNote voice={message.voice} /> : message.body}
-        </div>
+        {message.gift && name ? (
+          <ChatGift gift={message.gift} isMine={isMine} name={name} />
+        ) : (
+          <div
+            className={cn(
+              "max-w-full rounded-2xl px-4 py-2 text-sm break-words whitespace-pre-wrap",
+              isMine ? "rounded-br-sm bg-brand-orange text-black" : "rounded-bl-sm bg-muted"
+            )}
+          >
+            <span className="sr-only">{isMine ? "You: " : `${author.name}: `}</span>
+            {message.voice ? <VoiceNote voice={message.voice} /> : message.body}
+          </div>
+        )}
         <span className="text-xs text-muted-foreground tabular-nums">
           {message._id.startsWith(SENDING) ? "Sending…" : formatTime(message.sentAt)}
         </span>

@@ -25,8 +25,10 @@ interface CheckoutProps {
   /** The button that opens it. */
   children: React.ReactNode
   title: string
+  /** Something to choose first. It can change the price. */
+  choice?: React.ReactNode
   /** What is being bought. The price comes after it. */
-  lines: { label: string; value: string }[]
+  lines?: { label: string; value: string }[]
   priceKobo: number
   /** What happens to the money later. */
   terms: string
@@ -34,7 +36,15 @@ interface CheckoutProps {
 }
 
 /** Every payment goes through here. It closes once the payment has worked. */
-export function Checkout({ children, title, lines, priceKobo, terms, onPay }: CheckoutProps) {
+export function Checkout({
+  children,
+  title,
+  choice,
+  lines = [],
+  priceKobo,
+  terms,
+  onPay,
+}: CheckoutProps) {
   const id = useId()
   const { run, isBusy, error, setError } = useBusy()
   const [isOpen, setIsOpen] = useState(false)
@@ -60,6 +70,7 @@ export function Checkout({ children, title, lines, priceKobo, terms, onPay }: Ch
           </PopupDescription>
         </PopupHeader>
         <PopupBody>
+          {choice}
           <dl className="flex flex-col gap-3 text-sm">
             {[...lines, { label: "You pay", value: price }].map(({ label, value }) => (
               <div key={label} className="flex items-start justify-between gap-4 last:font-semibold">

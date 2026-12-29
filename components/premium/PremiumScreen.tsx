@@ -5,11 +5,10 @@ import { RotateCcw, SlidersHorizontal, Ticket } from "lucide-react"
 import { useState } from "react"
 import { api } from "@/convex/_generated/api"
 import { Checkout } from "@/components/payments/Checkout"
+import { PriceChoice } from "@/components/payments/PriceChoice"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatDay, formatPrice } from "@/lib/format-outing"
 import { DISCOUNT, PLANS, type PlanId } from "@/lib/premium"
@@ -32,6 +31,20 @@ const PERKS = [
     text: "Every ticket from the Bondii team costs you less.",
   },
 ]
+
+const OPTIONS = PLANS.map(({ id, label, days, priceKobo }) => {
+  const saved = (PLANS[0].priceKobo * days) / PLANS[0].days - priceKobo
+  return {
+    id,
+    priceKobo,
+    label: (
+      <>
+        {label}
+        {saved > 0 && <Badge variant="secondary">Save {formatPrice(saved)}</Badge>}
+      </>
+    ),
+  }
+})
 
 export function PremiumScreen() {
   const endsAt = usePremiumEnd()
@@ -107,21 +120,7 @@ function BuyPremium({ endsAt }: { endsAt: number | null }) {
           <p className="text-sm text-muted-foreground">They start after the days you have left.</p>
         )}
       </div>
-      <RadioGroup value={planId} onValueChange={(value) => setPlanId(value as PlanId)}>
-        {PLANS.map(({ id, label, days, priceKobo }) => {
-          const saved = (PLANS[0].priceKobo * days) / PLANS[0].days - priceKobo
-          return (
-            <div key={id} className="flex items-center gap-3">
-              <RadioGroupItem id={id} value={id} />
-              <Label htmlFor={id} className="flex-1">
-                {label}
-                {saved > 0 && <Badge variant="secondary">Save {formatPrice(saved)}</Badge>}
-                <span className="ml-auto tabular-nums">{formatPrice(priceKobo)}</span>
-              </Label>
-            </div>
-          )
-        })}
-      </RadioGroup>
+      <PriceChoice label="How long" options={OPTIONS} value={planId} onChange={setPlanId} />
       <Checkout
         title="Pay for Premium"
         lines={[{ label: "Premium", value: plan.label }]}

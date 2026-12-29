@@ -1,5 +1,6 @@
 import type { Doc, Id } from "../_generated/dataModel"
 import type { MutationCtx } from "../_generated/server"
+import type { GiftId } from "../../lib/gifts"
 import { notify } from "./notify"
 
 const PREVIEW_LENGTH = 120
@@ -12,6 +13,7 @@ export async function postMessage(
     body: string
     questionId?: string
     voice?: { storageId: Id<"_storage">; seconds: number }
+    gift?: GiftId
   }
 ) {
   const { userId } = membership
