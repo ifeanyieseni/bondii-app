@@ -10,7 +10,7 @@ export const auth = setupConvexAuthServer({
     api.auth.signInWithEmailPassword,
     api.signUp.completeSignUpWithEmailPassword,
     api.auth.completeSignUpWithEmailPassword, // Links sent before there were codes
-    api.auth.completePasswordRecovery,
+    api.passwordReset.completePasswordRecovery,
     api.auth.completeSignInWithGoogle,
   ],
   cookieOptions: { secure: process.env.NODE_ENV === "production" },

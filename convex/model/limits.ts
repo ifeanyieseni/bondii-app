@@ -3,6 +3,7 @@ import { components } from "../_generated/api"
 import type { Id } from "../_generated/dataModel"
 import type { MutationCtx } from "../_generated/server"
 import { fail } from "./access"
+import type { CodeKind } from "./emailCodes"
 
 const limiter = new RateLimiter(components.rateLimiter, {
   uploadPhoto: { kind: "token bucket", rate: 30, period: HOUR },
@@ -20,7 +21,8 @@ const limiter = new RateLimiter(components.rateLimiter, {
   saveDevice: { kind: "token bucket", rate: 30, period: HOUR },
   testDevice: { kind: "token bucket", rate: 10, period: HOUR },
   playGame: { kind: "token bucket", rate: 100, period: HOUR },
-  wrongCode: { kind: "token bucket", rate: 20, period: DAY },
+  signUpCode: { kind: "token bucket", rate: 20, period: DAY },
+  resetCode: { kind: "token bucket", rate: 10, period: DAY }, // Stricter: these open accounts in use
 })
 
 const TOO_MANY = {
@@ -52,11 +54,11 @@ export async function limitTo(ctx: MutationCtx, name: keyof typeof TOO_MANY, use
 const codeKey = (email: string) => ({ key: email.trim().toLowerCase() })
 
 /** How long until an address may try codes again. 0 means now. */
-export async function waitForCodes(ctx: MutationCtx, email: string) {
-  const status = await limiter.check(ctx, "wrongCode", codeKey(email))
+export async function waitForCodes(ctx: MutationCtx, kind: CodeKind, email: string) {
+  const status = await limiter.check(ctx, `${kind}Code`, codeKey(email))
   return status.ok ? 0 : status.retryAfter
 }
 
-export async function countWrongCode(ctx: MutationCtx, email: string) {
-  await limiter.limit(ctx, "wrongCode", codeKey(email))
+export async function countWrongCode(ctx: MutationCtx, kind: CodeKind, email: string) {
+  await limiter.limit(ctx, `${kind}Code`, codeKey(email))
 }

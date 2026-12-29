@@ -6,16 +6,22 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useCompletePasswordRecovery } from "@convex-dev/auth/methods/email-password/react"
 import { api } from "@/convex/_generated/api"
-import { AuthMessage } from "@/components/auth/AuthMessage"
 import { NewPasswordFields } from "@/components/auth/NewPasswordFields"
 import { StepHeading } from "@/components/onboarding/StepHeading"
 import { Button } from "@/components/ui/button"
 import { newPasswordSchema, type NewPasswordFormValues } from "@/lib/auth-schemas"
 import { authErrorMessage } from "@/lib/error-message"
 
-export function ResetPassword({ emailCode }: { emailCode: string }) {
+interface NewPasswordStepProps {
+  /** Already checked, but it can still expire while someone types. */
+  code: string
+  onSaved: () => void
+  onStartAgain: () => void
+}
+
+export function NewPasswordStep({ code, onSaved, onStartAgain }: NewPasswordStepProps) {
   const router = useRouter()
-  const state = useCompletePasswordRecovery(api.auth, { emailCode })
+  const state = useCompletePasswordRecovery(api.passwordReset, { emailCode: code })
   const isDone = state.status === "complete"
   const {
     register,
@@ -28,46 +34,55 @@ export function ResetPassword({ emailCode }: { emailCode: string }) {
   })
 
   useEffect(() => {
-    if (isDone) router.replace("/dashboard")
-  }, [isDone, router])
+    if (!isDone) return
+    onSaved()
+    router.replace("/dashboard")
+  }, [isDone, onSaved, router])
 
   if (state.status === "error") {
     return (
-      <AuthMessage
-        title="We couldn't open this link"
-        action={{ label: "Get a new link", href: "/forgot-password" }}
-      >
-        {authErrorMessage(state.userError)}.
-      </AuthMessage>
+      <div role="alert" className="flex flex-col gap-8">
+        <StepHeading title="Your code ran out" description="Codes work for 10 minutes. Your password hasn't changed." />
+        <Button type="button" variant="brand" size="xl" className="w-full" onClick={onStartAgain}>
+          Send a new code
+        </Button>
+      </div>
     )
   }
-  if (state.status !== "ready") {
+  if (isDone) {
     return (
-      <AuthMessage title={isDone ? "Password changed" : "Checking your link"}>
-        This only takes a moment.
-      </AuthMessage>
+      <div role="status">
+        <StepHeading title="Password changed" description="Logging you in…" />
+      </div>
     )
   }
 
   const onSubmit = async ({ password }: NewPasswordFormValues) => {
+    if (state.status !== "ready") return
     const result = await state.completePasswordRecovery({ newPassword: password })
     if (result.status === "complete") return
     setError("password", { message: authErrorMessage(result.userError) })
   }
 
   return (
-    <main className="flex min-h-svh flex-col gap-8 px-6 pt-16 pb-16 text-white">
-      <StepHeading title="Choose a new password" />
+    <>
+      <StepHeading title="Choose a new password" description="You'll be logged out on your other devices." />
       <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
         <NewPasswordFields
           password={register("password")}
           confirmPassword={register("confirmPassword")}
           errors={errors}
         />
-        <Button type="submit" disabled={isSubmitting} variant="brand" size="xl" className="mt-2 w-full">
+        <Button
+          type="submit"
+          disabled={isSubmitting || state.status !== "ready"}
+          variant="brand"
+          size="xl"
+          className="mt-2 w-full"
+        >
           {isSubmitting ? "Saving…" : "Save and log in"}
         </Button>
       </form>
-    </main>
+    </>
   )
 }

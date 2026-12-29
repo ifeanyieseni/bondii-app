@@ -18,6 +18,8 @@ export const outingStatus = v.union(
   v.literal("past") // It has started
 )
 
+export const codeKind = v.union(v.literal("signUp"), v.literal("reset"))
+
 export const newsKind = v.union(
   v.literal("like"), // Someone likes you. Reads as a match once you like them too
   v.literal("joined"), // Someone is coming to a hangout you host
@@ -32,8 +34,10 @@ export default defineSchema({
   // password live inside the Convex Auth components, never here.
   users: defineTable({}),
 
-  // Codes emailed to people who are joining. Each one is deleted when it is used or expires.
-  signUpCodes: defineTable({
+  // Codes emailed to people who are joining or need a new password. Each one is deleted when
+  // it is used or expires.
+  emailCodes: defineTable({
+    kind: codeKind,
     email: v.string(),
     code: v.string(),
     linkCode: v.string(), // The long secret the auth library wants back

@@ -45,7 +45,7 @@ describe("signing up", () => {
   test("the email holds the code, and never the long secret behind it", async () => {
     await startSignUp("ada@example.com")
     const [email] = await t.run((ctx) => ctx.db.query("localEmails").collect())
-    const [row] = await t.run((ctx) => ctx.db.query("signUpCodes").collect())
+    const [row] = await t.run((ctx) => ctx.db.query("emailCodes").collect())
     expect(email.subject).toBe(`${row.code} is your Bondii code`)
     expect(email.text).toContain(row.code)
     expect(email.text).not.toContain(row.linkCode)
@@ -69,7 +69,7 @@ describe("signing up", () => {
     const code = await codeFor(email)
     expect((await confirm(browserSecret, code)).status).toBe("complete")
     expect(await confirm(browserSecret, code)).toEqual(OVER)
-    expect(await t.run((ctx) => ctx.db.query("signUpCodes").collect())).toEqual([])
+    expect(await t.run((ctx) => ctx.db.query("emailCodes").collect())).toEqual([])
 
     const wrong = await visitor().mutation(api.auth.signInWithEmailPassword, { email, password: "not-it-at-all" })
     expect(wrong.status).toBe("error")
@@ -114,24 +114,9 @@ describe("signing up", () => {
     const code = await codeFor(email)
     vi.setSystemTime(Date.now() + 15 * 60 * 1000)
     expect(await confirm(browserSecret, code)).toEqual(OVER)
-    const [row] = await t.run((ctx) => ctx.db.query("signUpCodes").collect())
-    await t.mutation(internal.signUp.forget, { id: row._id })
-    expect(await t.run((ctx) => ctx.db.query("signUpCodes").collect())).toEqual([])
-  })
-
-  test("a reset link changes the password", async () => {
-    const email = "ada@example.com"
-    await signUp(email)
-    const started = await visitor().mutation(api.auth.startPasswordRecovery, { email })
-    if (!started.success) throw new Error(started.userError.error)
-    const done = await visitor().mutation(api.auth.completePasswordRecovery, {
-      emailCode: new URL(await codeFor(email)).searchParams.get("code")!,
-      browserSecret: started.browserSecret,
-      newPassword: "another-one-for-tests-5530",
-    })
-    expect(done.status).toBe("complete")
-    const old = await visitor().mutation(api.auth.signInWithEmailPassword, { email, password: PASSWORD })
-    expect(old.status).toBe("error")
+    const [row] = await t.run((ctx) => ctx.db.query("emailCodes").collect())
+    await t.mutation(internal.emails.forgetCode, { id: row._id })
+    expect(await t.run((ctx) => ctx.db.query("emailCodes").collect())).toEqual([])
   })
 
   test("one email, one account", async () => {
@@ -154,7 +139,7 @@ describe("signing up", () => {
       text: "Open this link: https://example.com/validate-email?code=long-secret_1",
     })
     const sent = await t.run((ctx) => ctx.runQuery(components.resend.lib.get, { emailId: emailId as never }))
-    const row = await t.run((ctx) => ctx.db.query("signUpCodes").order("desc").first())
+    const row = await t.run((ctx) => ctx.db.query("emailCodes").order("desc").first())
     expect(row?.linkCode).toBe("long-secret_1")
     expect(sent).toMatchObject({ to: ["bisi@example.com"], subject: `${row?.code} is your Bondii code` })
     expect(sent?.text).not.toContain("long-secret_1")
@@ -165,6 +150,142 @@ describe("signing up", () => {
     vi.stubEnv("LOCAL_DEV", "")
     expect(await t.query(api.localEmails.latest, { to: "ada@example.com" })).toBeNull()
     await expect(startSignUp("bisi@example.com")).rejects.toThrow("Email is not set up")
+  })
+})
+
+describe("resetting a password", () => {
+  const email = "ada@example.com"
+  const NEW_PASSWORD = "another-one-for-tests-5530"
+  const WRONG = { status: "error", userError: { error: "INCORRECT_CODE" } }
+  const RIGHT = { status: "error", userError: { error: "PASSWORD_TOO_SHORT", minimumLength: 10 } }
+  const notTheCode = (code: string) => (code === "000000" ? "000001" : "000000")
+  const start = async (to = email) => {
+    const started = await visitor().mutation(api.passwordReset.startPasswordRecovery, { email: to })
+    if (!started.success) throw new Error(started.userError.error)
+    return started.browserSecret
+  }
+  const finish = (browserSecret: string, emailCode: string, newPassword = NEW_PASSWORD) =>
+    visitor().mutation(api.passwordReset.completePasswordRecovery, { browserSecret, emailCode, newPassword })
+  const logIn = async (password: string) =>
+    (await visitor().mutation(api.auth.signInWithEmailPassword, { email, password })).status
+  const codes = () => t.run((ctx) => ctx.db.query("emailCodes").collect())
+
+  test("the code changes the password, once, and signs other devices out", async () => {
+    const otherDevice = await member(email)
+    const browserSecret = await start()
+    const code = await codeFor(email)
+    expect(code).toMatch(/^\d{6}$/)
+    expect((await finish(browserSecret, code)).status).toBe("complete")
+    expect(await logIn(PASSWORD)).toBe("error")
+    expect(await logIn(NEW_PASSWORD)).toBe("complete")
+    await expect(otherDevice.query(api.profiles.mine)).rejects.toThrow()
+    expect(await codes()).toEqual([])
+    expect(await finish(browserSecret, code, "a-third-one-for-tests-88")).toEqual(WRONG)
+  })
+
+  test("the email holds the code, and never the long secret behind it", async () => {
+    await signUp(email)
+    await start()
+    const sent = (await t.run((ctx) => ctx.db.query("localEmails").order("desc").first()))!
+    const [row] = await codes()
+    expect(sent.subject).toBe(`${row.code} is your code to reset your Bondii password`)
+    expect(sent.text).toContain("10 minutes")
+    expect(sent.text).not.toContain(row.linkCode)
+    expect(sent.text).not.toContain("http")
+  })
+
+  test("an empty password checks the code without using it up", async () => {
+    await signUp(email)
+    const browserSecret = await start()
+    const code = await codeFor(email)
+    expect(await finish(browserSecret, notTheCode(code), "")).toEqual(WRONG)
+    expect(await finish(browserSecret, code, "")).toEqual(RIGHT)
+    expect(await logIn(PASSWORD)).toBe("complete")
+    expect((await finish(browserSecret, code)).status).toBe("complete")
+  })
+
+  test("only works in the browser that asked, whatever a stranger tries", async () => {
+    await signUp(email)
+    const browserSecret = await start()
+    const code = await codeFor(email)
+    for (let i = 0; i < 12; i++) expect(await finish("a-stranger", code)).toEqual(WRONG)
+    expect((await finish(browserSecret, code)).status).toBe("complete")
+  })
+
+  test("five wrong guesses end a code, and checking counts as a guess", async () => {
+    await signUp(email)
+    const browserSecret = await start()
+    const code = await codeFor(email)
+    for (let i = 0; i < 5; i++) expect(await finish(browserSecret, notTheCode(code), "")).toEqual(WRONG)
+    expect(await finish(browserSecret, code)).toEqual(WRONG)
+    expect(await logIn(PASSWORD)).toBe("complete")
+  })
+
+  test("10 wrong guesses in a day stop one address, however many codes were sent", async () => {
+    await signUp(email)
+    const early = await start()
+    const earlyCode = await codeFor(email)
+    for (let round = 0; round < 2; round++) {
+      const browserSecret = await start()
+      const code = await codeFor(email)
+      for (let i = 0; i < 5; i++) await finish(browserSecret, notTheCode(code))
+    }
+    expect(await finish(early, earlyCode)).toEqual(WRONG)
+    await expect(start("ADA@example.com")).rejects.toThrow("RATE_LIMITED")
+    expect(await logIn(PASSWORD)).toBe("complete")
+    vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000)
+    const browserSecret = await start()
+    expect((await finish(browserSecret, await codeFor(email))).status).toBe("complete")
+  })
+
+  test("a code stops after 10 minutes", async () => {
+    await signUp(email)
+    const browserSecret = await start()
+    const code = await codeFor(email)
+    vi.setSystemTime(Date.now() + 10 * 60 * 1000 + 1000)
+    expect(await finish(browserSecret, code)).toEqual(WRONG)
+  })
+
+  test("asking again sends a new code, and the newest one works", async () => {
+    await signUp(email)
+    await start()
+    const oldCode = await codeFor(email)
+    const second = await start()
+    const newCode = await codeFor(email)
+    if (oldCode !== newCode) expect(await finish(second, oldCode)).toEqual(WRONG)
+    expect((await finish(second, newCode)).status).toBe("complete")
+  })
+
+  test("a changed password ends every other code for that address", async () => {
+    await signUp(email)
+    const phone = await start()
+    const phoneCode = await codeFor(email)
+    const laptop = await start()
+    const laptopCode = await codeFor(email)
+    expect(await finish(phone, phoneCode, "")).toEqual(RIGHT)
+    expect((await finish(laptop, laptopCode)).status).toBe("complete")
+    expect(await finish(phone, phoneCode, "a-third-one-for-tests-88")).toEqual(WRONG)
+    expect(await logIn(NEW_PASSWORD)).toBe("complete")
+  })
+
+  test("an address without an account gets the same answers, and no email", async () => {
+    const browserSecret = await start("nobody@example.com")
+    expect(await codeFor("nobody@example.com")).toBeNull()
+    expect(await finish(browserSecret, "123456", "")).toEqual(WRONG)
+  })
+
+  test("a sign-up code can't reset a password", async () => {
+    const browserSecret = await startSignUp(email)
+    const code = await codeFor(email)
+    expect(await finish(browserSecret, code)).toEqual(WRONG)
+  })
+
+  test("the right code with a weak password keeps the code", async () => {
+    await signUp(email)
+    const browserSecret = await start()
+    const code = await codeFor(email)
+    expect(await finish(browserSecret, code, "password")).toMatchObject({ status: "error" })
+    expect((await finish(browserSecret, code)).status).toBe("complete")
   })
 })
 

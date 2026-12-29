@@ -5,7 +5,7 @@ import { internalMutation } from "./_generated/server"
 
 const WEEK = 7 * 24 * 60 * 60 * 1000
 
-/** Sent emails hold addresses and sign-in links, so copies are not kept for long. */
+/** Sent emails hold addresses and codes, so copies are not kept for long. */
 export const deleteOldEmails = internalMutation({
   args: {},
   returns: v.null(),

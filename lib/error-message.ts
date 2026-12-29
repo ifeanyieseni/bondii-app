@@ -29,11 +29,11 @@ type AuthError =
 export function codeErrorMessage(problem: AuthError): string {
   switch (problem.error) {
     case "INCORRECT_CODE":
-      return "That code isn't right. Check the newest email from us"
+      return "That code isn't right, or it's too old. Use the one in our newest email"
     case "INVALID_CHALLENGE":
       return "That code no longer works. Send a new one"
     case "MISSING_SECRET":
-      return "This browser didn't ask for a code. Go back and sign up here"
+      return "This browser didn't ask for a code. Go back and start again here"
     default:
       return authErrorMessage(problem)
   }

@@ -1,27 +1,34 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useState } from "react"
+import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { ChevronLeft } from "lucide-react"
 import { useStartPasswordRecovery } from "@convex-dev/auth/methods/email-password/react"
 import { api } from "@/convex/_generated/api"
-import { CheckEmail } from "@/components/auth/CheckEmail"
+import { CheckResetCode } from "@/components/auth/CheckResetCode"
+import { CodeStep } from "@/components/auth/CodeStep"
+import { NewPasswordStep } from "@/components/auth/NewPasswordStep"
 import { StepHeading } from "@/components/onboarding/StepHeading"
-import { BackButton } from "@/components/navigation/BackButton"
 import { Button } from "@/components/ui/button"
 import { Field, FieldContent, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { forgotPasswordSchema, type ForgotPasswordFormValues } from "@/lib/auth-schemas"
 import { authErrorMessage } from "@/lib/error-message"
 import { formInputClassName, formLabelClassName } from "@/lib/form-styles"
+import { usePendingCode } from "@/lib/pending-code"
 
+/** Email, then the 6-digit code, then the new password. */
 export function ForgotPassword() {
-  const { startPasswordRecovery } = useStartPasswordRecovery(api.auth)
-  const [sentTo, setSentTo] = useState<string | null>(null)
+  const router = useRouter()
+  const { startPasswordRecovery } = useStartPasswordRecovery(api.passwordReset)
+  const [sentTo, setSentTo] = usePendingCode("reset")
+  const [code, setCode] = useState<string | null>(null) // Only once it is known to be right
   const {
     register,
     handleSubmit,
-    getValues,
+    setValue,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<ForgotPasswordFormValues>({
@@ -29,42 +36,66 @@ export function ForgotPassword() {
     defaultValues: { email: "" },
   })
 
-  const sendLink = async () => {
-    const email = getValues("email").trim()
+  /** Resolves to an error message, or null if it went. */
+  const sendCode = async (email: string) => {
     const result = await startPasswordRecovery({ email })
-    // An unknown address gets the same screen, so this page doesn't tell a
-    // stranger who has a Bondii account.
-    if (result.success || result.userError.error === "EMAIL_NOT_FOUND") {
+    if (result.success) {
       setSentTo(email)
       return null
     }
-    const message = authErrorMessage(result.userError)
-    setError("email", { message })
-    return message
+    // The server never says that an address has no account, so this can't happen.
+    if (result.userError.error === "EMAIL_NOT_FOUND") return null
+    return authErrorMessage(result.userError)
   }
+
+  const onSubmit = async ({ email }: ForgotPasswordFormValues) => {
+    const message = await sendCode(email)
+    if (message !== null) setError("email", { message })
+  }
+
+  const startAgain = () => {
+    if (sentTo !== null) setValue("email", sentTo)
+    setCode(null)
+    setSentTo(null)
+  }
+
+  const forgetEmail = useCallback(() => setSentTo(null), [setSentTo])
+
+  const isFirstStep = sentTo === null && code === null
 
   return (
     <main className="flex min-h-svh flex-col gap-8 px-6 pt-safe-6 pb-16 text-white">
-      <BackButton fallbackHref="/login" />
-      {sentTo !== null ? (
-        <CheckEmail
-          title="Check your email"
-          message={
+      <Button
+        type="button"
+        variant="secondary"
+        size="icon-lg"
+        aria-label="Go back"
+        onClick={() => (isFirstStep ? router.push("/login") : startAgain())}
+      >
+        <ChevronLeft className="size-6" />
+      </Button>
+      {code !== null ? (
+        <NewPasswordStep code={code} onSaved={forgetEmail} onStartAgain={startAgain} />
+      ) : sentTo !== null ? (
+        <CodeStep
+          email={sentTo}
+          description={
             <>
-              If <span className="break-words text-white">{sentTo}</span> has an account, we sent it a
-              link. Open it in this browser within 10 minutes.
+              If <span className="break-words text-white">{sentTo}</span> has an account, we sent it
+              6 digits. If you don&apos;t see them, look in your spam folder.
             </>
           }
-          email={sentTo}
-          onResend={sendLink}
+          Check={CheckResetCode}
+          onResend={() => sendCode(sentTo)}
+          onConfirmed={setCode}
         />
       ) : (
         <>
           <StepHeading
             title="Reset your password"
-            description="We will email you a link to choose a new one."
+            description="We'll email you a 6-digit code to choose a new one."
           />
-          <form noValidate onSubmit={handleSubmit(sendLink)} className="flex flex-col gap-5">
+          <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
             <Field data-invalid={!!errors.email}>
               <FieldLabel htmlFor="email" className={formLabelClassName}>Email</FieldLabel>
               <FieldContent>
@@ -81,7 +112,7 @@ export function ForgotPassword() {
               </FieldContent>
             </Field>
             <Button type="submit" disabled={isSubmitting} variant="brand" size="xl" className="mt-2 w-full">
-              {isSubmitting ? "Sending…" : "Send the link"}
+              {isSubmitting ? "Sending…" : "Send the code"}
             </Button>
           </form>
         </>

@@ -19,8 +19,8 @@ const auth = setupConvexAuth({
 })
 export const { signOut, refreshSession, isAuthenticated } = auth
 
-// The website joins people through signUp.ts, which puts a 6-digit code in front of
-// the first two.
+// The website uses signUp.ts and passwordReset.ts, which put a 6-digit code in front of
+// the ones that email a link.
 export const {
   signUpWithEmailPassword,
   completeSignUpWithEmailPassword,

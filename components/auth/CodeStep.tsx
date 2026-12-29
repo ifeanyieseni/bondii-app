@@ -1,27 +1,33 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRef, useState, type ComponentType, type ReactNode } from "react"
 import { REGEXP_ONLY_DIGITS } from "input-otp"
-import { useCompleteSignUpWithEmailPassword } from "@convex-dev/auth/methods/email-password/react"
-import { api } from "@/convex/_generated/api"
 import { LocalEmail } from "@/components/auth/LocalEmail"
 import { StepHeading } from "@/components/onboarding/StepHeading"
 import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
-import { codeErrorMessage } from "@/lib/error-message"
 
 const LENGTH = 6
 
-interface CodeStepProps {
-  email: string
-  /** Sends a new code. Resolves to an error message, or null if it went. */
-  onResend: () => Promise<string | null>
-  onConfirmed: () => void
+export interface CheckCodeProps {
+  code: string
+  onWrong: (message: string) => void
+  onConfirmed: (code: string) => void
 }
 
-export function CodeStep({ email, onResend, onConfirmed }: CodeStepProps) {
+interface CodeStepProps {
+  email: string
+  description: ReactNode
+  /** Appears once all 6 digits are in, checks them and reports back. Shows nothing itself. */
+  Check: ComponentType<CheckCodeProps>
+  /** Sends a new code. Resolves to an error message, or null if it went. */
+  onResend: () => Promise<string | null>
+  onConfirmed: (code: string) => void
+}
+
+/** The screen for a 6-digit code, for signing up and for a new password. */
+export function CodeStep({ email, description, Check, onResend, onConfirmed }: CodeStepProps) {
   const [code, setCode] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState("")
@@ -52,12 +58,7 @@ export function CodeStep({ email, onResend, onConfirmed }: CodeStepProps) {
     <div className="flex flex-1 flex-col gap-8">
       <StepHeading
         title="Enter your code"
-        description={
-          <>
-            We sent 6 digits to <span className="break-words text-white">{email}</span>. If you
-            don&apos;t see them, look in your spam folder.
-          </>
-        }
+        description={description}
       />
 
       <Field data-invalid={!!error} className="items-center">
@@ -89,7 +90,7 @@ export function CodeStep({ email, onResend, onConfirmed }: CodeStepProps) {
           {isChecking ? "Checking your code…" : status}
         </p>
       </Field>
-      {isChecking && <CheckCode code={code} onWrong={handleWrong} onConfirmed={onConfirmed} />}
+      {isChecking && <Check code={code} onWrong={handleWrong} onConfirmed={onConfirmed} />}
 
       <Button type="button" variant="link" disabled={isSending || isChecking} onClick={handleResend}>
         {isSending ? "Sending…" : "Didn't get it? Send a new code"}
@@ -97,30 +98,4 @@ export function CodeStep({ email, onResend, onConfirmed }: CodeStepProps) {
       <LocalEmail email={email} />
     </div>
   )
-}
-
-interface CheckCodeProps {
-  code: string
-  onWrong: (message: string) => void
-  onConfirmed: () => void
-}
-
-/** The library checks a code once, when this appears. A right one also logs in. */
-function CheckCode({ code, onWrong, onConfirmed }: CheckCodeProps) {
-  const router = useRouter()
-  const state = useCompleteSignUpWithEmailPassword(api.signUp, { emailCode: code })
-  const isReported = useRef(false)
-
-  useEffect(() => {
-    if (state.status === "loading" || isReported.current) return
-    isReported.current = true
-    if (state.status === "error") {
-      onWrong(codeErrorMessage(state.userError))
-    } else {
-      onConfirmed()
-      router.replace("/welcome")
-    }
-  }, [state, onWrong, onConfirmed, router])
-
-  return null
 }

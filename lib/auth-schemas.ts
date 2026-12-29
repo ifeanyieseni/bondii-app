@@ -1,9 +1,12 @@
+import { DEFAULT_MIN_PASSWORD_LENGTH } from "@convex-dev/auth/methods/email-password"
 import * as z from "zod"
 
 const email = z.string().trim().email("Enter a valid email address")
 
 const newPassword = {
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: z
+    .string()
+    .min(DEFAULT_MIN_PASSWORD_LENGTH, `Password must be at least ${DEFAULT_MIN_PASSWORD_LENGTH} characters`),
   confirmPassword: z.string().min(1, "Confirm your password"),
 }
 const passwordsMatch = (data: { password: string; confirmPassword: string }) =>

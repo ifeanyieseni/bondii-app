@@ -9,7 +9,6 @@ const PUBLIC_PAGES = [
   "/signup",
   "/validate-email",
   "/forgot-password",
-  "/reset-password",
   "/guidelines",
 ]
 // There is nothing here for someone who is already signed in.

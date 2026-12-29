@@ -6,19 +6,20 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useSignUpWithEmailPassword } from "@convex-dev/auth/methods/email-password/react"
 import { api } from "@/convex/_generated/api"
+import { CodeStep } from "@/components/auth/CodeStep"
 import { SignUpLayout } from "@/components/onboarding/SignUpLayout"
 import { AccountStep } from "@/components/onboarding/steps/AccountStep"
-import { CodeStep } from "@/components/onboarding/steps/CodeStep"
+import { CheckSignUpCode } from "@/components/onboarding/steps/CheckSignUpCode"
 import { accountSchema, type AccountFormValues } from "@/lib/auth-schemas"
 import { authErrorMessage } from "@/lib/error-message"
 import { TOTAL_STEPS } from "@/lib/onboarding-steps"
-import { usePendingSignUp } from "@/lib/pending-sign-up"
+import { usePendingCode } from "@/lib/pending-code"
 
 /** Makes the account. The profile questions come after the email is confirmed. */
 export function SignUpContainer({ isReturning }: { isReturning: boolean }) {
   const router = useRouter()
   const { signUp } = useSignUpWithEmailPassword(api.signUp)
-  const [pendingEmail, setPendingEmail] = usePendingSignUp()
+  const [pendingEmail, setPendingEmail] = usePendingCode("signUp")
   // Keeps the code screen up while the right code opens the next page.
   const [confirmedEmail, setConfirmedEmail] = useState<string | null>(null)
   const sentTo = pendingEmail ?? confirmedEmail
@@ -69,6 +70,13 @@ export function SignUpContainer({ isReturning }: { isReturning: boolean }) {
       ) : (
         <CodeStep
           email={sentTo}
+          description={
+            <>
+              We sent 6 digits to <span className="break-words text-white">{sentTo}</span>. If you
+              don&apos;t see them, look in your spam folder.
+            </>
+          }
+          Check={CheckSignUpCode}
           onResend={resendCode}
           onConfirmed={() => {
             setConfirmedEmail(sentTo)
